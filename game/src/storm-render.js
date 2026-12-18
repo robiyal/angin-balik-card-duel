@@ -172,7 +172,10 @@ export function drawCard(ctx, card, x, y, w, h, opts = {}) {
   ctx.fillStyle = suit.color; ctx.beginPath(); ctx.roundRect(x, y, w, h * 0.24, 14); ctx.fill();
   ctx.fillRect(x, y + h * 0.16, w, h * 0.08);
   text(ctx, String(card.value), x + 12, y + h * 0.19, h * 0.17, '#fff', { serif: true });
-  text(ctx, card.suit, x + w - 10, y + h * 0.155, 16, '#fff', { align: 'right', maxWidth: w * 0.55 });
+  // V9: suit shape in the header too, so colour + shape + text all
+  // name the suit at thumbnail size, never text alone.
+  drawSuitIcon(ctx, card.suit, x + w * 0.36, y + h * 0.12, h * 0.065, '#fff');
+  text(ctx, card.suit, x + w - 10, y + h * 0.155, 16, '#fff', { align: 'right', maxWidth: w * 0.42 });
   drawSuitIcon(ctx, card.suit, x + w / 2, y + h * 0.42, h * 0.13);
   text(ctx, card.name, x + w / 2, y + h * 0.63, 17, INK, { align: 'center', serif: true, maxWidth: w - 14 });
   text(ctx, card.abilityText, x + w / 2, y + h * 0.74, 13.5, suit.deep, { align: 'center', maxWidth: w - 12 });
@@ -455,15 +458,16 @@ export function drawDuel(ctx, state) {
   const totalW = state.hand.length * cw + (state.hand.length - 1) * gap;
   const startX = (W - totalW) / 2;
   state.hand.forEach((c, i) => {
-    const x = startX + i * (cw + gap); const y = i === state.selected ? 452 : 468;
+    const x = startX + i * (cw + gap); const y = i === state.selected ? 444 : 458;
     drawCard(ctx, c, x, y, cw, ch, {
       selected: i === state.selected,
       badge: i === state.selected ? `PLAY: ${previewCard(state, c).damage} DMG` : `${i + 1} · ${c.suit}`,
     });
     buttons.push({ x, y, w: cw, h: ch, action: 'card', index: i });
   });
-  text(ctx, 'Click a card to forecast, click again or press Enter to play · 1-5 select · C codex',
-    640, 678, 13.5, 'rgba(255,255,255,0.88)', { align: 'center', maxWidth: 900 });
+  // V9: hint sits in its own dark pill below the hand, never over cards.
+  pill(ctx, 330, 660, 620, 24, 'Click card to forecast · click again or Enter to play · 1-5 select · C codex',
+    'rgba(5,24,34,0.88)', '#d9eef4');
   footer(ctx);
 }
 
