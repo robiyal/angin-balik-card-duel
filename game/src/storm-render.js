@@ -1,0 +1,473 @@
+// Storm renderer: painterly monsoon sky, the red-gold crescent-eye kite,
+// and the four system-bearing frames (duel, codex, boon, audit).
+import { SUITS, CARDS, RIVALS, COMBOS, suitById, counters, footerText, catalogCounts } from './catalog-data.js';
+import { trumpSuit, windPattern } from './wind-compass.js';
+import { tensionCap, tensionZone } from './string-tension.js';
+import { previewCard } from './consequence-preview.js';
+import { ladderStatus, nextRival, auditScore } from './monsoon-court.js';
+
+export const W = 1280; export const H = 720;
+export const buttons = [];
+const SERIF = '"Noto Serif Display", serif';
+const SANS = '"Noto Sans", sans-serif';
+const GOLD = '#f2b33d'; const CREAM = '#fdf3d8'; const INK = '#17303a';
+
+function rng(seed) { let a = seed; return () => { a = (a * 16807) % 2147483647; return a / 2147483647; }; }
+export function fitFont(ctx, text, maxWidth, size, weight, family) {
+  let s = size;
+  ctx.font = `${weight} ${s}px ${family}`;
+  while (ctx.measureText(text).width > maxWidth && s > 9) { s -= 1; ctx.font = `${weight} ${s}px ${family}`; }
+  return s;
+}
+function text(ctx, str, x, y, size, color, opts = {}) {
+  const family = opts.serif ? SERIF : SANS;
+  const weight = opts.weight || (opts.serif ? 900 : 700);
+  if (opts.maxWidth) fitFont(ctx, str, opts.maxWidth, size, weight, family);
+  else ctx.font = `${weight} ${size}px ${family}`;
+  ctx.fillStyle = color; ctx.textAlign = opts.align || 'left'; ctx.textBaseline = 'alphabetic';
+  ctx.fillText(str, x, y);
+  return ctx.measureText(str).width;
+}
+function panel(ctx, x, y, w, h, fill = 'rgba(8,38,52,0.82)') {
+  ctx.fillStyle = fill; ctx.strokeStyle = 'rgba(242,179,61,0.55)'; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.roundRect(x, y, w, h, 14); ctx.fill(); ctx.stroke();
+}
+function pill(ctx, x, y, w, h, label, fill, color = '#fff') {
+  ctx.fillStyle = fill; ctx.beginPath(); ctx.roundRect(x, y, w, h, h / 2); ctx.fill();
+  text(ctx, label, x + w / 2, y + h / 2 + 5, 14, color, { align: 'center', maxWidth: w - 16 });
+}
+
+export function drawSky(ctx, seed = 7) {
+  const grad = ctx.createLinearGradient(0, 0, 0, H);
+  grad.addColorStop(0, '#0a2e42'); grad.addColorStop(0.55, '#0d4a5e'); grad.addColorStop(1, '#123a33');
+  ctx.fillStyle = grad; ctx.fillRect(0, 0, W, H);
+  // Golden break in the storm behind the kite.
+  const glow = ctx.createRadialGradient(640, 250, 40, 640, 250, 430);
+  glow.addColorStop(0, 'rgba(255,214,120,0.85)'); glow.addColorStop(0.35, 'rgba(242,179,61,0.35)');
+  glow.addColorStop(1, 'rgba(242,179,61,0)');
+  ctx.fillStyle = glow; ctx.fillRect(0, 0, W, H);
+  // Painterly cloud dabs, seeded so every frame shares one sky.
+  const rand = rng(seed * 9973 + 11);
+  for (let i = 0; i < 260; i += 1) {
+    const x = rand() * W; const y = rand() * 470; const r = 14 + rand() * 54;
+    const warm = rand() > 0.82;
+    ctx.fillStyle = warm ? 'rgba(255,196,96,0.10)' : `rgba(${10 + rand() * 30},${70 + rand() * 50},${90 + rand() * 40},0.16)`;
+    ctx.beginPath(); ctx.ellipse(x, y, r * 1.9, r * 0.55, (rand() - 0.5) * 0.35, 0, Math.PI * 2); ctx.fill();
+  }
+  // Rain streaks slanting with the wind.
+  ctx.strokeStyle = 'rgba(190,230,240,0.20)'; ctx.lineWidth = 1.4;
+  for (let i = 0; i < 90; i += 1) {
+    const x = rand() * W; const y = rand() * 560;
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - 9, y + 26); ctx.stroke();
+  }
+  // Rooftop silhouettes along the bottom.
+  ctx.fillStyle = '#071c26';
+  const roofs = [[0, 660, 150], [130, 636, 120], [240, 664, 170], [900, 650, 150], [1030, 628, 130], [1140, 658, 150]];
+  for (const [x, y, w] of roofs) {
+    ctx.beginPath(); ctx.moveTo(x, 720); ctx.lineTo(x, y + 22); ctx.lineTo(x + w / 2, y); ctx.lineTo(x + w, y + 22); ctx.lineTo(x + w, 720); ctx.fill();
+  }
+  ctx.fillStyle = 'rgba(255,205,110,0.9)';
+  for (let i = 0; i < 26; i += 1) ctx.fillRect(rand() * W, 648 + rand() * 52, 5, 7);
+}
+
+// The signature kite: red-gold diamond, gold frame, red crescent eye,
+// long ribbon tail that never crosses card text.
+export function drawKite(ctx, cx, cy, size, tilt = -0.16) {
+  ctx.save(); ctx.translate(cx, cy); ctx.rotate(tilt);
+  const w = size; const h = size * 1.28;
+  // Ribbon tail with bow ties.
+  ctx.strokeStyle = GOLD; ctx.lineWidth = Math.max(3, size * 0.035);
+  ctx.beginPath(); ctx.moveTo(0, h / 2);
+  ctx.bezierCurveTo(-w * 0.5, h * 0.85, w * 0.45, h * 1.05, -w * 0.25, h * 1.45); ctx.stroke();
+  for (let i = 0; i < 4; i += 1) {
+    const t = i / 3; const x = Math.sin(t * 5.2) * w * 0.34 - t * w * 0.2; const y = h / 2 + t * h * 0.92;
+    ctx.fillStyle = i % 2 ? '#d63a2f' : GOLD;
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - size * 0.16, y - size * 0.09);
+    ctx.lineTo(x - size * 0.16, y + size * 0.09); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + size * 0.16, y - size * 0.09);
+    ctx.lineTo(x + size * 0.16, y + size * 0.09); ctx.fill();
+  }
+  // Diamond body: four painted panels.
+  const panels = ['#e2483a', '#c22f24', '#f0764a', '#a8241c'];
+  const pts = [[0, -h / 2], [w / 2, 0], [0, h / 2], [-w / 2, 0]];
+  for (let i = 0; i < 4; i += 1) {
+    ctx.fillStyle = panels[i]; ctx.beginPath();
+    ctx.moveTo(0, 0); ctx.lineTo(pts[i][0], pts[i][1]); ctx.lineTo(pts[(i + 1) % 4][0], pts[(i + 1) % 4][1]); ctx.fill();
+  }
+  // Sun rays painted on the wings.
+  ctx.strokeStyle = 'rgba(253,243,216,0.5)'; ctx.lineWidth = Math.max(2, size * 0.02);
+  for (const sx of [-1, 1]) for (let i = 1; i <= 3; i += 1) {
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(sx * w * 0.5 * (i / 3.4), -h * 0.5 + h * (i / 3.4)); ctx.stroke();
+  }
+  // Gold frame + spars.
+  ctx.strokeStyle = GOLD; ctx.lineWidth = Math.max(4, size * 0.045);
+  ctx.beginPath(); pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.closePath(); ctx.stroke();
+  ctx.lineWidth = Math.max(2.5, size * 0.028);
+  ctx.beginPath(); ctx.moveTo(0, -h / 2); ctx.lineTo(0, h / 2); ctx.moveTo(-w / 2, 0); ctx.lineTo(w / 2, 0); ctx.stroke();
+  // Red crescent eye at the centre.
+  ctx.fillStyle = CREAM; ctx.beginPath(); ctx.arc(0, 0, size * 0.21, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = GOLD; ctx.lineWidth = Math.max(3, size * 0.03); ctx.stroke();
+  ctx.fillStyle = '#b01e14'; ctx.beginPath(); ctx.arc(0, 0, size * 0.145, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = CREAM; ctx.beginPath(); ctx.arc(size * 0.07, -size * 0.045, size * 0.115, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+
+export function drawSuitIcon(ctx, suitId, x, y, r, color) {
+  const suit = suitById(suitId);
+  ctx.save(); ctx.translate(x, y); ctx.fillStyle = color || suit.color; ctx.strokeStyle = color || suit.color;
+  if (suit.icon === 'flame') {
+    ctx.beginPath(); ctx.moveTo(0, -r); ctx.bezierCurveTo(r * 0.9, -r * 0.2, r * 0.7, r * 0.8, 0, r);
+    ctx.bezierCurveTo(-r * 0.7, r * 0.8, -r * 0.9, -r * 0.2, 0, -r); ctx.fill();
+    ctx.fillStyle = GOLD; ctx.beginPath(); ctx.arc(0, r * 0.35, r * 0.34, 0, Math.PI * 2); ctx.fill();
+  } else if (suit.icon === 'wave') {
+    ctx.lineWidth = r * 0.34; ctx.lineCap = 'round';
+    for (const dy of [-0.42, 0.18]) {
+      ctx.beginPath(); ctx.moveTo(-r, dy * r);
+      ctx.bezierCurveTo(-r * 0.4, dy * r - r * 0.7, r * 0.4, dy * r + r * 0.7, r, dy * r); ctx.stroke();
+    }
+  } else if (suit.icon === 'spiral') {
+    ctx.lineWidth = r * 0.3; ctx.lineCap = 'round'; ctx.beginPath();
+    for (let a = 0; a < Math.PI * 4.4; a += 0.25) {
+      const rr = r * (a / (Math.PI * 4.4));
+      const px = Math.cos(a) * rr; const py = Math.sin(a) * rr;
+      if (a === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+  } else {
+    ctx.beginPath(); ctx.moveTo(-r, r * 0.8); ctx.lineTo(-r * 0.25, -r * 0.75); ctx.lineTo(r * 0.2, r * 0.05);
+    ctx.lineTo(r * 0.55, -r * 0.45); ctx.lineTo(r, r * 0.8); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = CREAM; ctx.beginPath(); ctx.moveTo(-r * 0.25, -r * 0.75);
+    ctx.lineTo(-r * 0.05, -r * 0.38); ctx.lineTo(-r * 0.45, -r * 0.38); ctx.fill();
+  }
+  ctx.restore();
+}
+
+function header(ctx, campaign, rightLabel) {
+  text(ctx, 'ANGIN BALIK', 28, 52, 46, CREAM, { serif: true, maxWidth: 430 });
+  text(ctx, 'Kite Duel of the Monsoon Court — every card turns the trump', 30, 76, 15, '#bfe3ec', { maxWidth: 520 });
+  const counts = catalogCounts();
+  pill(ctx, 872, 18, 380, 34, `CAMPAIGN ${Math.min(campaign.rivalIndex + 1, 4)}/${counts.rivals} · ${rightLabel}`, 'rgba(8,38,52,0.85)', GOLD);
+}
+function footer(ctx) {
+  ctx.fillStyle = 'rgba(5,24,34,0.92)'; ctx.fillRect(0, H - 34, W, 34);
+  text(ctx, footerText(), W / 2, H - 12, 15, '#d9eef4', { align: 'center', maxWidth: W - 40 });
+}
+function lifeBar(ctx, x, y, w, label, life, max, color) {
+  text(ctx, `${label}  ${life}/${max}`, x, y, 17, '#fff', { maxWidth: w });
+  ctx.fillStyle = 'rgba(255,255,255,0.22)'; ctx.beginPath(); ctx.roundRect(x, y + 7, w, 13, 6); ctx.fill();
+  ctx.fillStyle = color; ctx.beginPath();
+  ctx.roundRect(x, y + 7, Math.max(0, w * (life / max)), 13, 6); ctx.fill();
+}
+
+export function drawCard(ctx, card, x, y, w, h, opts = {}) {
+  const suit = suitById(card.suit);
+  ctx.save();
+  if (opts.selected) { ctx.shadowColor = GOLD; ctx.shadowBlur = 22; }
+  ctx.fillStyle = CREAM; ctx.strokeStyle = opts.selected ? GOLD : suit.deep;
+  ctx.lineWidth = opts.selected ? 5 : 3;
+  ctx.beginPath(); ctx.roundRect(x, y, w, h, 14); ctx.fill(); ctx.stroke();
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = suit.color; ctx.beginPath(); ctx.roundRect(x, y, w, h * 0.24, 14); ctx.fill();
+  ctx.fillRect(x, y + h * 0.16, w, h * 0.08);
+  text(ctx, String(card.value), x + 12, y + h * 0.19, h * 0.17, '#fff', { serif: true });
+  text(ctx, card.suit, x + w - 10, y + h * 0.155, 16, '#fff', { align: 'right', maxWidth: w * 0.55 });
+  drawSuitIcon(ctx, card.suit, x + w / 2, y + h * 0.42, h * 0.13);
+  text(ctx, card.name, x + w / 2, y + h * 0.63, 17, INK, { align: 'center', serif: true, maxWidth: w - 14 });
+  text(ctx, card.abilityText, x + w / 2, y + h * 0.74, 13.5, suit.deep, { align: 'center', maxWidth: w - 12 });
+  text(ctx, `cost ${card.cost} tension · spin ${card.spin > 0 ? `+${card.spin * 90}°` : 'hold'}`,
+    x + w / 2, y + h * 0.815, 12.5, '#5a6b72', { align: 'center', maxWidth: w - 10 });
+  if (opts.badge) pill(ctx, x + 8, y + h - 30, w - 16, 22, opts.badge, suit.deep, '#fff');
+  ctx.restore();
+}
+function drawCardBack(ctx, x, y, w, h) {
+  ctx.fillStyle = '#123f57'; ctx.strokeStyle = GOLD; ctx.lineWidth = 2.5;
+  ctx.beginPath(); ctx.roundRect(x, y, w, h, 10); ctx.fill(); ctx.stroke();
+  drawKite(ctx, x + w / 2, y + h * 0.42, w * 0.42, 0);
+}
+
+function drawCompass(ctx, state, cx, cy, r) {
+  const trump = trumpSuit(state.compass);
+  ctx.fillStyle = 'rgba(253,243,216,0.94)'; ctx.strokeStyle = GOLD; ctx.lineWidth = 4;
+  ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  SUITS.forEach((suit, i) => {
+    const angle = -Math.PI / 2 + i * Math.PI / 2 - state.compass * Math.PI / 2;
+    const x = cx + Math.cos(angle) * r * 0.68; const y = cy + Math.sin(angle) * r * 0.68;
+    if (suit.id === trump) {
+      ctx.fillStyle = suit.color; ctx.beginPath(); ctx.arc(x, y, r * 0.34, 0, Math.PI * 2); ctx.fill();
+    }
+    drawSuitIcon(ctx, suit.id, x, y - 8, r * 0.17, suit.id === trump ? '#fff' : suit.color);
+    text(ctx, suit.id, x, y + r * 0.3, 12, suit.id === trump ? '#fff' : suit.deep, { align: 'center' });
+  });
+  // Needle points up at trump.
+  ctx.fillStyle = '#b01e14'; ctx.beginPath();
+  ctx.moveTo(cx, cy - r * 0.92); ctx.lineTo(cx - 9, cy - r * 0.55); ctx.lineTo(cx + 9, cy - r * 0.55); ctx.fill();
+  ctx.fillStyle = INK; ctx.beginPath(); ctx.arc(cx, cy, 8, 0, Math.PI * 2); ctx.fill();
+  pill(ctx, cx - 86, cy + r + 8, 172, 28, `${trump} TRUMP`, suitById(trump).color, '#fff');
+}
+
+export function drawDuel(ctx, state) {
+  buttons.length = 0;
+  drawSky(ctx, state.seed);
+  header(ctx, state.campaign, `DUEL vs ${state.rival.name}`);
+  const wind = windPattern(state.turn);
+  // Left system panel: compass + rival memory lock.
+  panel(ctx, 24, 96, 292, 356);
+  text(ctx, 'WIND COMPASS — TRUMP TURNS', 40, 124, 15, GOLD, { maxWidth: 262 });
+  drawCompass(ctx, state, 170, 238, 82);
+  text(ctx, `Wind: ${wind.name} · Turn ${state.turn}`, 40, 392, 14.5, '#d9eef4', { maxWidth: 262 });
+  const lock = state.lock;
+  const lockLine = lock.lockedSuit
+    ? `RIVAL READS: ${lock.readCount}x ${lock.readSuit} — locks ${lock.lockedSuit}`
+    : `${state.rival.name} ${state.rival.tell}`;
+  text(ctx, lockLine, 40, 416, 14.5, lock.lockedSuit ? '#ffb3a7' : '#d9eef4', { maxWidth: 262 });
+  text(ctx, `Intent next: ${state.rivalIntent.name} ${state.rivalIntent.value} ${state.rivalIntent.suit}`,
+    40, 440, 14.5, '#ffe1a1', { maxWidth: 262 });
+
+  // Centre sky: dominant kite, rival hand backs, both life totals labelled.
+  drawKite(ctx, 640, 292, 258);
+  lifeBar(ctx, 452, 104, 376, state.rival.name, state.rivalLife, state.rivalMaxLife, '#e2483a');
+  state.rivalHand.forEach((card, i) => drawCardBack(ctx, 500 + i * 58, 136, 50, 68));
+  text(ctx, `${state.rival.name} HAND (5)`, 640, 222, 13, 'rgba(255,255,255,0.85)', { align: 'center' });
+  lifeBar(ctx, 452, 430, 376, 'YOU — KITE MASTER', state.playerLife, state.playerMaxLife, '#57c785');
+
+  // Right forecast panel: exact numbers from the engine preview.
+  const card = state.hand[state.selected];
+  const f = previewCard(state, card);
+  panel(ctx, 948, 96, 308, 356);
+  text(ctx, 'FORECAST BEFORE YOU PLAY', 964, 124, 15, GOLD, { maxWidth: 278 });
+  text(ctx, `${card.name} ${card.value} ${card.suit}`, 964, 152, 20, '#fff', { serif: true, maxWidth: 278 });
+  const rows = [
+    [`Damage to ${state.rival.name}`, String(f.damage)],
+    [`Trump ${f.trump} bonus`, f.trumpBonus ? `+${f.trumpBonus}` : '—'],
+    ['Counter bonus', f.counterBonus ? `+${f.counterBonus}` : '—'],
+    [`GUST streak ${f.gustStreak}/3`, f.gustBonus ? `+${f.gustBonus}` : '—'],
+    ['Rival lock penalty', f.lockPenalty ? `-${f.lockPenalty}` : '—'],
+    ['Rival reply to you', String(f.rivalReply)],
+    ['Tension after', `${f.tensionAfter}/${f.tensionCap}`],
+    ['Trump becomes', f.trumpAfter],
+    ['Lane after (you − rival)', (f.laneAfter >= 0 ? '+' : '') + f.laneAfter],
+  ];
+  rows.forEach(([label, value], i) => {
+    const y = 182 + i * 27;
+    text(ctx, label, 964, y, 14.5, '#cfe8ef', { maxWidth: 205 });
+    text(ctx, value, 1240, y, 16, i === 0 ? '#ffd166' : '#fff', { align: 'right' });
+  });
+  const cap = tensionCap(state.boons);
+  text(ctx, `STRING TENSION ${state.tension}/${cap} · ${tensionZone(state.tension, state.boons)}`,
+    964, 436, 14, GOLD, { maxWidth: 278 });
+
+  // Player hand: five readable cards, selected raised with a gold frame.
+  const cw = 158; const ch = 196; const gap = 14;
+  const totalW = state.hand.length * cw + (state.hand.length - 1) * gap;
+  const startX = (W - totalW) / 2;
+  state.hand.forEach((c, i) => {
+    const x = startX + i * (cw + gap); const y = i === state.selected ? 462 : 478;
+    drawCard(ctx, c, x, y, cw, ch, {
+      selected: i === state.selected,
+      badge: i === state.selected ? `PLAY: ${previewCard(state, c).damage} DMG` : `${i + 1} · ${c.suit}`,
+    });
+    buttons.push({ x, y, w: cw, h: ch, action: 'card', index: i });
+  });
+  text(ctx, 'Click a card to forecast, click again or press Enter to play · 1-5 select · C codex',
+    640, 678, 13.5, 'rgba(255,255,255,0.88)', { align: 'center', maxWidth: 900 });
+  footer(ctx);
+}
+
+export function drawTitle(ctx, campaign) {
+  buttons.length = 0;
+  drawSky(ctx, 3);
+  drawKite(ctx, 640, 300, 330);
+  text(ctx, 'ANGIN BALIK', 640, 128, 92, CREAM, { serif: true, align: 'center', maxWidth: 900 });
+  text(ctx, 'KITE DUEL OF THE MONSOON COURT', 640, 168, 24, GOLD, { align: 'center', maxWidth: 800 });
+  text(ctx, 'Every card spins the wind compass. Trump turns. The rival remembers your favourite suit.',
+    640, 560, 19, '#e8f6fa', { align: 'center', maxWidth: 980 });
+  pill(ctx, 490, 586, 300, 46, '▶  START DUEL 1 — PAK JALU', '#b01e14', '#fff');
+  buttons.push({ x: 490, y: 586, w: 300, h: 46, action: 'start' });
+  text(ctx, 'Keyboard + mouse · 36 named cards · 4 rivals · 12 boons · forecast before every play',
+    640, 662, 15, '#d9eef4', { align: 'center', maxWidth: 900 });
+  footer(ctx);
+}
+
+export function drawCodex(ctx, campaign) {
+  buttons.length = 0;
+  drawSky(ctx, 5);
+  header(ctx, campaign, 'CODEX / CATALOG');
+  const counts = catalogCounts();
+  text(ctx, `${counts.cards} NAMED CARDS — ${counts.suits} SUITS x 9`, 28, 112, 18, GOLD, { maxWidth: 560 });
+  // Catalog grid: one row per suit, values 1..9, unique names + abilities.
+  SUITS.forEach((suit, row) => {
+    const y = 126 + row * 122;
+    pill(ctx, 28, y + 34, 76, 30, suit.id, suit.color, '#fff');
+    CARDS.filter((c) => c.suit === suit.id).forEach((card, col) => {
+      const x = 114 + col * 86;
+      ctx.fillStyle = CREAM; ctx.strokeStyle = suit.deep; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.roundRect(x, y, 80, 112, 9); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = suit.color; ctx.beginPath(); ctx.roundRect(x, y, 80, 30, 9); ctx.fill();
+      ctx.fillRect(x, y + 20, 80, 10);
+      text(ctx, `${card.value} ${card.suit}`, x + 40, y + 21, 13.5, '#fff', { align: 'center', maxWidth: 74 });
+      drawSuitIcon(ctx, card.suit, x + 40, y + 52, 15);
+      text(ctx, card.name, x + 40, y + 82, 11.5, INK, { align: 'center', serif: true, maxWidth: 76 });
+      text(ctx, card.abilityText, x + 40, y + 100, 10.5, suit.deep, { align: 'center', maxWidth: 76 });
+      if (campaign.seenCards.has(card.id)) {
+        ctx.fillStyle = GOLD; ctx.beginPath(); ctx.arc(x + 70, y + 40, 6, 0, Math.PI * 2); ctx.fill();
+      }
+    });
+  });
+  // Right rail: campaign ladder + counter wheel + progress numbers.
+  panel(ctx, 902, 96, 354, 520);
+  text(ctx, `CAMPAIGN — ${counts.rivals} RIVALS`, 920, 128, 17, GOLD, { maxWidth: 320 });
+  RIVALS.forEach((rival, i) => {
+    const y = 146 + i * 74;
+    const status = ladderStatus(campaign, i);
+    text(ctx, `${i + 1}  ${rival.name}`, 920, y + 20, 19, '#fff', { serif: true, maxWidth: 198 });
+    pill(ctx, 1136, y, 102, 26, status, status === 'BEATEN' ? '#2e7d4f' : status === 'NEXT DUEL' ? '#b01e14' : '#44565e', '#fff');
+    text(ctx, `${rival.title} · life ${rival.life}`, 920, y + 42, 13.5, '#cfe8ef', { maxWidth: 320 });
+    text(ctx, `Tell: ${rival.tell}`, 920, y + 60, 13.5, '#ffe1a1', { maxWidth: 320 });
+  });
+  text(ctx, 'COUNTER WHEEL', 920, 462, 16, GOLD);
+  text(ctx, 'API → BADAI → BUMI → LAUT → API', 920, 488, 16, '#fff', { maxWidth: 320 });
+  text(ctx, 'Countering the rival suit: +2 damage.', 920, 512, 13.5, '#cfe8ef', { maxWidth: 320 });
+  text(ctx, `Duel ${Math.min(campaign.rivalIndex + 1, 4)}/${counts.rivals} · Collection ${campaign.seenCards.size}/${counts.cards} · Boons ${campaign.boonsOwned.length}/${counts.boons}`,
+    920, 546, 14.5, '#fff', { maxWidth: 320 });
+  text(ctx, `Combos tracked: ${COMBOS.map((c) => c.name).join(' · ')}`, 920, 574, 12.5, '#cfe8ef', { maxWidth: 320 });
+  pill(ctx, 920, 588, 160, 34, '← BACK TO DUEL', '#b01e14', '#fff');
+  buttons.push({ x: 920, y: 588, w: 160, h: 34, action: 'back' });
+  footer(ctx);
+}
+
+const BOON_GLYPHS = {
+  string: '∿', eye: '◉', wing: '≋', crescent: '☾', shield: '⛨', thread: '⌇',
+  anchor: '⚓', flame: '♨', rain: '☂', heart: '♥', spiral: '◎', ring: '○',
+};
+export function drawBoon(ctx, campaign, offers, lastDuel) {
+  buttons.length = 0;
+  drawSky(ctx, 9);
+  header(ctx, campaign, 'REWARD — CHOOSE A BOON');
+  const beaten = RIVALS[campaign.rivalIndex - 1] || RIVALS[0];
+  const next = RIVALS[campaign.rivalIndex] || null;
+  pill(ctx, 340, 92, 600, 40,
+    `DUEL WON vs ${beaten.name} — CAMPAIGN ${campaign.rivalIndex}/${catalogCounts().rivals} → ${campaign.rivalIndex + 1}/${catalogCounts().rivals}`,
+    '#2e7d4f', '#fff');
+  text(ctx, next
+    ? `Next rival ${next.name} ${next.tell}. Pick 1 of 3 boons — forecast shows the exact change.`
+    : 'Final rival beaten. Pick a boon for the audit crown.',
+  640, 162, 18, '#e8f6fa', { align: 'center', maxWidth: 1080 });
+  drawKite(ctx, 640, 268, 120);
+  offers.forEach((boon, i) => {
+    const x = 150 + i * 350; const y = 330; const w = 320; const h = 220;
+    ctx.fillStyle = CREAM; ctx.strokeStyle = GOLD; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.roundRect(x, y, w, h, 16); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = ['#b01e14', '#0d4356', '#38225f'][i];
+    ctx.beginPath(); ctx.roundRect(x, y, w, 58, 16); ctx.fill(); ctx.fillRect(x, y + 40, w, 18);
+    text(ctx, boon.name, x + w / 2, y + 39, 24, '#fff', { align: 'center', serif: true, maxWidth: w - 24 });
+    text(ctx, BOON_GLYPHS[boon.icon] || '✦', x + w / 2, y + 122, 54, ['#b01e14', '#0d4356', '#38225f'][i],
+      { align: 'center', serif: true });
+    text(ctx, boon.text, x + w / 2, y + 162, 18, INK, { align: 'center', maxWidth: w - 28 });
+    const forecast = boonForecast(campaign, boon, next);
+    text(ctx, forecast, x + w / 2, y + 194, 14.5, '#5a4632', { align: 'center', maxWidth: w - 24 });
+    buttons.push({ x, y, w, h, action: 'boon', index: i });
+  });
+  panel(ctx, 150, 574, 980, 92);
+  const counts = catalogCounts();
+  text(ctx, `STATE CHANGES — Boons owned ${campaign.boonsOwned.length}/${counts.boons} · Life ${campaign.life}/${campaign.maxLife}`
+    + ` · Collection ${campaign.seenCards.size}/${counts.cards} · Deck ${counts.cards} cards reshuffles when empty`,
+  174, 606, 16, '#fff', { maxWidth: 940 });
+  text(ctx, lastDuel
+    ? `Last duel: ${lastDuel.stats.damageDealt} damage dealt, ${lastDuel.stats.gusts} GUST, `
+      + `best play ${lastDuel.stats.bestPlay.name} ${lastDuel.stats.bestPlay.damage}. Every forecast below is engine math, not flavour.`
+    : 'Every forecast below is engine math, not flavour.',
+  174, 636, 15, '#cfe8ef', { maxWidth: 940 });
+  footer(ctx);
+}
+function boonForecast(campaign, boon, next) {
+  const s = campaign.boonState;
+  switch (boon.kind) {
+    case 'cap': return `Forecast: tension cap ${100 + (s.cap || 0)} → ${100 + (s.cap || 0) + boon.amount}`;
+    case 'gust': return `Forecast: GUST ${6 + (s.gust || 0)} → ${6 + (s.gust || 0) + boon.amount} damage`;
+    case 'trump': return `Forecast: trump bonus ${2 + (s.trump || 0)} → ${2 + (s.trump || 0) + boon.amount}`;
+    case 'counter': return `Forecast: counter bonus ${2 + (s.counter || 0)} → ${2 + (s.counter || 0) + boon.amount}`;
+    case 'damage': return `Forecast: every card +${(s.damage || 0) + boon.amount} damage vs ${next ? next.name : 'the crown'}`;
+    case 'life': return `Forecast: life ${campaign.life}/${campaign.maxLife} → ${campaign.life + boon.amount}/${campaign.maxLife + boon.amount}`;
+    case 'shield': return `Forecast: next duel starts Shield ${(s.shield || 0) + boon.amount}`;
+    case 'draw': return `Forecast: opening hand ${5 + (s.draw || 0)} → ${5 + (s.draw || 0) + boon.amount} cards`;
+    case 'lockResist': return `Forecast: rival lock penalty -${(s.lockResist || 0) + boon.amount}`;
+    case 'slack': return `Forecast: tension gain -${(s.slack || 0) + boon.amount} per card`;
+    case 'foresight': return 'Forecast: rival intent shown +1 turn ahead';
+    case 'freeSpin': return 'Forecast: compass spin adds 0 tension';
+    default: return 'Forecast: applied by the engine at once';
+  }
+}
+
+export function drawAudit(ctx, campaign, duel, lossDuel) {
+  buttons.length = 0;
+  drawSky(ctx, 13);
+  header(ctx, campaign, duel.won ? 'AUDIT — DUEL RESULT' : 'AUDIT — DEFEAT');
+  const audit = auditScore(duel.stats, duel.won);
+  const next = RIVALS[campaign.rivalIndex] || null;
+  // Grade block.
+  panel(ctx, 28, 96, 300, 300);
+  text(ctx, duel.won ? `VICTORY vs ${duel.rival.name}` : `DEFEAT vs ${duel.rival.name}`,
+    178, 132, 19, GOLD, { align: 'center', maxWidth: 272 });
+  text(ctx, 'GRADE', 178, 168, 17, '#cfe8ef', { align: 'center' });
+  text(ctx, audit.grade, 178, 292, 132, '#ffd166', { align: 'center', serif: true });
+  text(ctx, `Score ${audit.total.toLocaleString('en-US')}`, 178, 340, 27, '#fff', { align: 'center', serif: true });
+  text(ctx, `Life ${duel.playerLife}/${duel.playerMaxLife} vs ${duel.rivalLife}/${duel.rivalMaxLife} · ${duel.stats.turns} turns`,
+    178, 372, 15, '#cfe8ef', { align: 'center', maxWidth: 272 });
+  drawKite(ctx, 178, 478, 92);
+  // Breakdown: every row visible, components sum to the printed total.
+  panel(ctx, 352, 96, 520, 356);
+  text(ctx, 'SCORE BREAKDOWN — COMPONENTS SUM TO TOTAL', 376, 130, 16, GOLD, { maxWidth: 472 });
+  audit.parts.forEach((part, i) => {
+    const y = 168 + i * 38;
+    text(ctx, part.label, 376, y, 17, '#e8f6fa', { maxWidth: 360 });
+    text(ctx, `+${part.points}`, 848, y, 18, '#ffd166', { align: 'right' });
+  });
+  const sumY = 168 + audit.parts.length * 38 + 6;
+  ctx.strokeStyle = GOLD; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(376, sumY - 24); ctx.lineTo(848, sumY - 24); ctx.stroke();
+  text(ctx, 'TOTAL', 376, sumY + 8, 19, '#fff', { serif: true });
+  text(ctx, audit.total.toLocaleString('en-US'), 848, sumY + 8, 22, '#ffd166', { align: 'right', serif: true });
+  const tp = duel.stats.turningPoint;
+  text(ctx, tp
+    ? `Turning point turn ${tp.turn}: ${tp.card} swung the lane ${tp.swing >= 0 ? '+' : ''}${tp.swing}, trump ${tp.trumpBefore} → ${tp.trumpAfter}, tension ${tp.tension}.`
+    : 'No turning point recorded.',
+  376, 428, 14.5, '#cfe8ef', { maxWidth: 472 });
+  // Campaign state + next step.
+  panel(ctx, 896, 96, 356, 250);
+  const counts = catalogCounts();
+  text(ctx, `CAMPAIGN ${campaign.beaten.length}/${counts.rivals} BEATEN`, 920, 130, 17, GOLD, { maxWidth: 308 });
+  text(ctx, `Boons owned ${campaign.boonsOwned.length}/${counts.boons}`, 920, 162, 16, '#fff', { maxWidth: 308 });
+  text(ctx, `Collection ${campaign.seenCards.size}/${counts.cards} cards seen`, 920, 190, 16, '#fff', { maxWidth: 308 });
+  text(ctx, `Best play: ${duel.stats.bestPlay ? `${duel.stats.bestPlay.name} ${duel.stats.bestPlay.damage} dmg` : '—'}`,
+    920, 218, 16, '#fff', { maxWidth: 308 });
+  text(ctx, next && duel.won
+    ? `Next: ${next.name} — ${next.tell}.`
+    : duel.won ? 'The Monsoon Court is yours. Crown audit complete.'
+      : `Read the tell: ${duel.rival.name} ${duel.rival.tell}. Change suits before the lock.`,
+  920, 256, 15.5, '#ffe1a1', { maxWidth: 308 });
+  pill(ctx, 920, 282, 308, 42, duel.won && next ? `▶ NEXT DUEL — ${next.name}` : '↻ PLAY AGAIN', '#b01e14', '#fff');
+  buttons.push({ x: 920, y: 282, w: 308, h: 42, action: duel.won && next ? 'next' : 'restart' });
+  // Loss audit inset: defeat also proves the system, with real numbers.
+  if (lossDuel) {
+    const lossAudit = auditScore(lossDuel.stats, false);
+    panel(ctx, 352, 470, 900, 196, 'rgba(46,16,20,0.88)');
+    text(ctx, `LOSS AUDIT INSET — ${lossDuel.rival.name} WINS ${lossDuel.rivalLife} TO ${lossDuel.playerLife}`,
+      376, 506, 18, '#ffb3a7', { maxWidth: 850 });
+    text(ctx, `Grade ${lossAudit.grade} · Score ${lossAudit.total.toLocaleString('en-US')} · `
+      + `${lossDuel.stats.damageDealt} damage dealt, ${lossDuel.stats.damageTaken} taken, `
+      + `${lossDuel.stats.gusts} GUST, peak tension ${lossDuel.stats.peakTension}.`,
+    376, 540, 16, '#fff', { maxWidth: 850 });
+    const ltp = lossDuel.stats.turningPoint;
+    text(ctx, ltp
+      ? `Cause in numbers: turn ${ltp.turn} ${ltp.card} swung ${ltp.swing}, trump ${ltp.trumpBefore} → ${ltp.trumpAfter}. `
+        + `Lesson: counter ${lossDuel.rival.favSuit} and break the lock before tension peaks.`
+      : 'Lesson: counter the rival suit and break the lock early.',
+    376, 574, 15.5, '#ffd9d2', { maxWidth: 850 });
+    text(ctx, 'Win and loss both audit the same engine: forecast, compass, lock, tension, combo.',
+      376, 606, 15, '#cfe8ef', { maxWidth: 850 });
+    pill(ctx, 376, 618, 220, 34, '↻ RETRY THE COURT', '#7e1d16', '#fff');
+    buttons.push({ x: 376, y: 618, w: 220, h: 34, action: 'restart' });
+  }
+  footer(ctx);
+}
+export { counters };
