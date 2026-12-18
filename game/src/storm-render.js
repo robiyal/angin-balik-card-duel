@@ -204,11 +204,17 @@ function drawCompass(ctx, state, cx, cy, r) {
       ctx.fillStyle = suit.color; ctx.beginPath(); ctx.arc(x, y, r * 0.3, 0, Math.PI * 2); ctx.fill();
     }
     drawSuitIcon(ctx, suit.id, x, y - 8, r * 0.17, suit.id === trump ? '#fff' : suit.color);
-    text(ctx, suit.id, x, y + r * 0.3, 12, suit.id === trump ? '#fff' : suit.deep, { align: 'center' });
+    // V11: trump label sits inside its coloured disc, white on suit
+    // colour, never white on the cream compass face.
+    if (suit.id === trump) {
+      text(ctx, suit.id, x, y + r * 0.21, 11.5, '#fff', { align: 'center' });
+    } else {
+      text(ctx, suit.id, x, y + r * 0.3, 12, suit.deep, { align: 'center' });
+    }
   });
   // Needle points up at trump.
   ctx.fillStyle = '#b01e14'; ctx.beginPath();
-  ctx.moveTo(cx, cy - r * 0.92); ctx.lineTo(cx - 9, cy - r * 0.55); ctx.lineTo(cx + 9, cy - r * 0.55); ctx.fill();
+  ctx.moveTo(cx, cy - r * 0.98); ctx.lineTo(cx - 8, cy - r * 0.8); ctx.lineTo(cx + 8, cy - r * 0.8); ctx.fill();
   ctx.fillStyle = INK; ctx.beginPath(); ctx.arc(cx, cy, 8, 0, Math.PI * 2); ctx.fill();
   pill(ctx, cx - 86, cy + r + 8, 172, 28, `${trump} TRUMP`, suitById(trump).color, '#fff');
 }
@@ -500,7 +506,9 @@ export function drawTitle(ctx, campaign) {
     text(ctx, body, 636, y + 28, 17.5, '#cfe8ef', { maxWidth: 592 });
   });
   // The ladder: four rival portraits with name, title and life.
-  panel(ctx, 28, 442, 1224, 172);
+  // V11: opaque ladder panel so the hero kite's ribbon tail never
+  // strikes through the rival names.
+  panel(ctx, 28, 442, 1224, 172, 'rgba(8,38,52,0.97)');
   text(ctx, 'THE MONSOON COURT — 4 RIVAL KITE MASTERS', 56, 474, 17, GOLD, { maxWidth: 700 });
   text(ctx, '36 named cards · 12 boons · forecast before every play',
     1224, 474, 15, '#cfe8ef', { align: 'right', maxWidth: 520 });
