@@ -191,6 +191,36 @@ function drawCardBack(ctx, x, y, w, h) {
   drawKite(ctx, x + w / 2, y + h * 0.42, w * 0.42, 0);
 }
 
+// V12: the rival's real hand, face up. Value, suit shape and short
+// name read at cover size; the telegraphed next reply carries a gold
+// frame and NEXT tag, the same card the forecast prices as the reply.
+function drawRivalMiniCard(ctx, card, x, y, isIntent) {
+  const suit = suitById(card.suit); const w = 58; const h = 82;
+  ctx.save();
+  if (isIntent) { ctx.shadowColor = GOLD; ctx.shadowBlur = 16; }
+  ctx.fillStyle = CREAM; ctx.strokeStyle = isIntent ? GOLD : suit.deep;
+  ctx.lineWidth = isIntent ? 4 : 2.5;
+  ctx.beginPath(); ctx.roundRect(x, y, w, h, 9); ctx.fill(); ctx.stroke();
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = suit.color; ctx.beginPath(); ctx.roundRect(x, y, w, 24, 9); ctx.fill();
+  ctx.fillRect(x, y + 15, w, 9);
+  text(ctx, String(card.value), x + 7, y + 19, 21, '#fff', { serif: true });
+  drawSuitIcon(ctx, card.suit, x + w - 15, y + 12, 9, '#fff');
+  drawSuitIcon(ctx, card.suit, x + w / 2, y + 38, 10);
+  const words = card.name.split(' ');
+  text(ctx, words[0], x + w / 2, y + 56, 10.5, INK, { align: 'center', serif: true, maxWidth: w - 6 });
+  text(ctx, words.slice(1).join(' ') || card.suit, x + w / 2, y + 68, 10.5, INK,
+    { align: 'center', serif: true, maxWidth: w - 6 });
+  if (isIntent) {
+    ctx.fillStyle = GOLD; ctx.beginPath(); ctx.roundRect(x + 3, y + h - 13, w - 6, 11, 5); ctx.fill();
+    text(ctx, 'NEXT REPLY', x + w / 2, y + h - 4.5, 8.5, INK, { align: 'center', maxWidth: w - 8 });
+  } else {
+    text(ctx, `${card.suit} · cost ${card.cost}`, x + w / 2, y + h - 4, 8.5, suit.deep,
+      { align: 'center', maxWidth: w - 6 });
+  }
+  ctx.restore();
+}
+
 function drawCompass(ctx, state, cx, cy, r) {
   const trump = trumpSuit(state.compass);
   ctx.fillStyle = 'rgba(253,243,216,0.94)'; ctx.strokeStyle = GOLD; ctx.lineWidth = 4;
@@ -398,8 +428,15 @@ export function drawDuel(ctx, state) {
   // Rival hand backs top-left of the arena, clear of both kites.
   panel(ctx, 440, 92, 388, 38, 'rgba(8,38,52,0.72)');
   lifeBar(ctx, 452, 104, 364, state.rival.name, state.rivalLife, state.rivalMaxLife, '#e2483a');
-  state.rivalHand.forEach((card, i) => drawCardBack(ctx, 352 + i * 52, 140, 46, 62));
-  pill(ctx, 352, 208, 254, 24, `${state.rival.name} HAND (5)`, 'rgba(8,38,52,0.78)', '#d9eef4');
+  // V12: rival hand face up in the same arena space the card backs
+  // held; gold NEXT REPLY card is state.rivalIntent, priced in the
+  // forecast panel as "Rival reply to you".
+  panel(ctx, 334, 132, 330, 120, 'rgba(8,38,52,0.55)');
+  state.rivalHand.forEach((card, i) => {
+    drawRivalMiniCard(ctx, card, 342 + i * 64, 138, card === state.rivalIntent);
+  });
+  pill(ctx, 342, 224, 314, 24, `${state.rival.name} HAND — OPEN · gold = next reply`,
+    'rgba(8,38,52,0.88)', '#ffe1a1', 12.5);
   // V7: the rival's face holds the top-right of the arena; reads/lock
   // chips under the medallion tie the portrait to the memory system.
   drawRivalPortrait(ctx, state.campaign.rivalIndex, 878, 178, 58);
