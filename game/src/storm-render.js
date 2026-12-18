@@ -632,7 +632,28 @@ export function drawAudit(ctx, campaign, duel, lossDuel) {
   text(ctx, `Score ${audit.total.toLocaleString('en-US')}`, 178, 340, 27, '#fff', { align: 'center', serif: true });
   text(ctx, `Life ${duel.playerLife}/${duel.playerMaxLife} vs ${duel.rivalLife}/${duel.rivalMaxLife} · ${duel.stats.turns} turns`,
     178, 372, 15, '#cfe8ef', { align: 'center', maxWidth: 272 });
-  drawKite(ctx, 178, 478, 92);
+  // V6 duel ledger: the empty quarter under the grade now carries the
+  // duel's recorded stats, every number from engine state.
+  panel(ctx, 28, 410, 300, 256);
+  drawKite(ctx, 66, 444, 32);
+  text(ctx, 'DUEL LEDGER', 104, 446, 17, GOLD, { maxWidth: 196 });
+  text(ctx, `${duel.stats.turns} turns · lane ${duel.playerLife - duel.rivalLife >= 0 ? '+' : ''}${duel.playerLife - duel.rivalLife}`,
+    104, 470, 14, '#cfe8ef', { maxWidth: 196 });
+  const ledger = [
+    ['Damage dealt', String(duel.stats.damageDealt)],
+    ['Damage taken', String(duel.stats.damageTaken)],
+    ['Counter plays', String(duel.stats.counterPlays)],
+    ['GUST combos', String(duel.stats.gusts)],
+    ['Peak tension', String(duel.stats.peakTension)],
+    ['String snaps', String(duel.stats.snaps)],
+    ['Best play', duel.stats.bestPlay
+      ? `${duel.stats.bestPlay.name} ${duel.stats.bestPlay.damage} · T${duel.stats.bestPlay.turn}` : 'none'],
+  ];
+  ledger.forEach(([label, value], i) => {
+    const y = 502 + i * 23;
+    text(ctx, label, 92, y, 14.5, '#cfe8ef', { maxWidth: 110 });
+    text(ctx, value, 308, y, 14.5, '#fff', { align: 'right', maxWidth: 124 });
+  });
   // Breakdown: every row visible, components sum to the printed total.
   panel(ctx, 352, 96, 520, 356);
   text(ctx, 'SCORE BREAKDOWN — COMPONENTS SUM TO TOTAL', 376, 130, 16, GOLD, { maxWidth: 472 });
@@ -650,7 +671,7 @@ export function drawAudit(ctx, campaign, duel, lossDuel) {
   text(ctx, tp
     ? `Turning point turn ${tp.turn}: ${tp.card} swung the lane ${tp.swing >= 0 ? '+' : ''}${tp.swing}, trump ${tp.trumpBefore} → ${tp.trumpAfter}, tension ${tp.tension}.`
     : 'No turning point recorded.',
-  376, 428, 14.5, '#cfe8ef', { maxWidth: 472 });
+  376, 430, 16, '#ffe1a1', { maxWidth: 472 });
   // Campaign state + next step.
   panel(ctx, 896, 96, 356, 250);
   const counts = catalogCounts();
