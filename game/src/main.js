@@ -3,7 +3,7 @@
 // screenshot is a state the game itself reached, never a mock.
 import { newCampaign, boonOffers, applyBoon } from './monsoon-court.js';
 import { newDuel, playCard, autopilotTurn, bestForecastIndex, seededRng } from './kite-duel.js';
-import { drawTitle, drawDuel, drawCodex, drawBoon, drawAudit, buttons, W, H } from './storm-render.js';
+import { drawTitle, drawDuel, drawCodex, drawBoon, drawWin, drawLoss, buttons, W, H } from './storm-render.js';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -14,7 +14,6 @@ const seed = Number(params.get('seed') || 18);
 let campaign = newCampaign();
 let duel = null;
 let offers = [];
-let lossDuel = null;
 let screen = 'title';
 let audio = null;
 
@@ -41,10 +40,9 @@ function finishDuel() {
     if (!campaign.beaten.includes(campaign.rivalIndex)) campaign.beaten.push(campaign.rivalIndex);
     campaign.rivalIndex += 1;
     offers = boonOffers(campaign, seededRng(seed + 55));
-    screen = campaign.rivalIndex >= 4 ? 'audit' : 'boon';
+    screen = 'win';
   } else {
-    lossDuel = duel;
-    screen = 'audit';
+    screen = 'loss';
   }
 }
 function playSelected() {
@@ -59,7 +57,8 @@ function render() {
   if (screen === 'title') drawTitle(ctx, campaign);
   else if (screen === 'codex') drawCodex(ctx, campaign);
   else if (screen === 'boon') drawBoon(ctx, campaign, offers, duel);
-  else if (screen === 'audit') drawAudit(ctx, campaign, duel, lossDuel);
+  else if (screen === 'win') drawWin(ctx, campaign, duel);
+  else if (screen === 'loss') drawLoss(ctx, campaign, duel);
   else drawDuel(ctx, duel);
   const status = document.getElementById('status');
   if (status) status.textContent = duel && screen === 'duel'
@@ -73,12 +72,14 @@ function handleAction(button) {
   else if (button.action === 'card') {
     if (duel.selected === button.index) playSelected();
     else { duel.selected = button.index; beep(440, 0.06); }
+  } else if (button.action === 'claim') {
+    beep(760);
+    screen = campaign.rivalIndex >= 4 ? 'title' : 'boon';
   } else if (button.action === 'boon') {
     applyBoon(campaign, offers[button.index]); beep(990);
-    screen = 'audit';
-  } else if (button.action === 'next') { startDuel(); }
-  else if (button.action === 'restart') {
-    campaign = newCampaign(); lossDuel = null; duel = null; screen = 'title';
+    startDuel();
+  } else if (button.action === 'restart') {
+    campaign = newCampaign(); duel = null; screen = 'title';
   } else if (button.action === 'back') { screen = duel ? 'duel' : 'title'; }
   render();
 }
@@ -100,22 +101,31 @@ window.addEventListener('keydown', (event) => {
   } else if (screen === 'codex' && event.key.toLowerCase() === 'c') { screen = duel ? 'duel' : 'title'; render(); }
   else if (screen === 'boon' && event.key >= '1' && event.key <= '3') {
     handleAction({ action: 'boon', index: Number(event.key) - 1 });
-  } else if (screen === 'audit' && event.key === 'Enter') {
-    handleAction(buttons.find((b) => b.action === 'next' || b.action === 'restart'));
+  } else if ((screen === 'win' || screen === 'loss') && event.key === 'Enter') {
+    handleAction(buttons.find((b) => b.action === 'claim' || b.action === 'restart'));
   }
 });
 
-// Screenshot staging: one locked timeline across all four frames.
-// Frame 1 duels PAK JALU, frame 3 is the boon after beating him
-// (campaign 1/4 -> 2/4), frame 4 audits that win with next NYAI LARAS
-// plus a real loss inset simulated against RATU MONSUN.
+// Screenshot staging (V8): the requirement's four frames in order —
+// title, duel table, win screen, loss screen. Every state is reached
+// by the autopilot playing the real engine: a win over PAK JALU at
+// seed 18, and a genuine weak-play loss to RATU MONSUN.
 function stageShot(name) {
   campaign = newCampaign();
+  if (name === 'title') { duel = null; screen = 'title'; return; }
+  if (name === 'loss') {
+    campaign.rivalIndex = 3;
+    duel = newDuel(campaign, seed + 7);
+    let guard = 0;
+    while (!duel.over && guard++ < 60) autopilotTurn(duel, true);
+    screen = 'loss';
+    return;
+  }
   duel = newDuel(campaign, seed);
-  if (name === 'duel' || name === 'title') {
+  if (name === 'duel') {
     autopilotTurn(duel); autopilotTurn(duel);
     duel.selected = bestForecastIndex(duel);
-    screen = name === 'title' ? 'title' : 'duel';
+    screen = 'duel';
     return;
   }
   let guard = 0;
@@ -124,17 +134,7 @@ function stageShot(name) {
   if (duel.won && !campaign.beaten.includes(0)) campaign.beaten.push(0);
   campaign.rivalIndex = 1;
   offers = boonOffers(campaign, seededRng(seed + 55));
-  if (name === 'codex') { screen = 'codex'; return; }
-  if (name === 'boon') { screen = 'boon'; return; }
-  // audit: apply the first offered boon so owned count is real, then
-  // simulate a genuine loss for the inset.
-  applyBoon(campaign, offers[0]);
-  const lossCampaign = newCampaign();
-  lossCampaign.rivalIndex = 3;
-  lossDuel = newDuel(lossCampaign, seed + 7);
-  guard = 0;
-  while (!lossDuel.over && guard++ < 60) autopilotTurn(lossDuel, true);
-  screen = 'audit';
+  screen = name === 'codex' ? 'codex' : name === 'boon' ? 'boon' : 'win';
 }
 
 async function boot() {
