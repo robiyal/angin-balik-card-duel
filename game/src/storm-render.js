@@ -1,8 +1,8 @@
 // Storm renderer: painterly monsoon sky, the red-gold crescent-eye kite,
 // and the four system-bearing frames (duel, codex, boon, audit).
-import { SUITS, CARDS, RIVALS, COMBOS, suitById, counters, footerText, catalogCounts } from './catalog-data.js';
+import { SUITS, CARDS, RIVALS, BOONS, COMBOS, suitById, counters, footerText, catalogCounts } from './catalog-data.js';
 import { trumpSuit, windPattern } from './wind-compass.js';
-import { tensionCap, tensionZone } from './string-tension.js';
+import { tensionCap, tensionZone, tensionGain } from './string-tension.js';
 import { previewCard } from './consequence-preview.js';
 import { ladderStatus, nextRival, auditScore } from './monsoon-court.js';
 
@@ -412,57 +412,104 @@ export function drawBoon(ctx, campaign, offers, lastDuel) {
   header(ctx, campaign, 'REWARD — CHOOSE A BOON');
   const beaten = RIVALS[campaign.rivalIndex - 1] || RIVALS[0];
   const next = RIVALS[campaign.rivalIndex] || null;
+  const counts = catalogCounts();
   pill(ctx, 340, 92, 600, 40,
-    `DUEL WON vs ${beaten.name} — CAMPAIGN ${campaign.rivalIndex}/${catalogCounts().rivals} → ${campaign.rivalIndex + 1}/${catalogCounts().rivals}`,
+    `DUEL WON vs ${beaten.name} — CAMPAIGN ${campaign.rivalIndex}/${counts.rivals} → ${campaign.rivalIndex + 1}/${counts.rivals}`,
     '#2e7d4f', '#fff');
   text(ctx, next
-    ? `Next rival ${next.name} ${next.tell}. Pick 1 of 3 boons — forecast shows the exact change.`
+    ? `Next rival ${next.name} ${next.tell} · life ${next.life}. Pick 1 of 3 — each card shows the exact change vs her.`
     : 'Final rival beaten. Pick a boon for the audit crown.',
   640, 162, 18, '#e8f6fa', { align: 'center', maxWidth: 1080 });
-  drawKite(ctx, 640, 268, 120);
+  drawKite(ctx, 640, 228, 82);
   offers.forEach((boon, i) => {
-    const x = 150 + i * 350; const y = 330; const w = 320; const h = 220;
+    const x = 150 + i * 350; const y = 292; const w = 320; const h = 268;
+    const accent = ['#b01e14', '#0d4356', '#38225f'][i];
     ctx.fillStyle = CREAM; ctx.strokeStyle = GOLD; ctx.lineWidth = 4;
     ctx.beginPath(); ctx.roundRect(x, y, w, h, 16); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = ['#b01e14', '#0d4356', '#38225f'][i];
+    ctx.fillStyle = accent;
     ctx.beginPath(); ctx.roundRect(x, y, w, 58, 16); ctx.fill(); ctx.fillRect(x, y + 40, w, 18);
-    text(ctx, boon.name, x + w / 2, y + 39, 24, '#fff', { align: 'center', serif: true, maxWidth: w - 24 });
-    text(ctx, BOON_GLYPHS[boon.icon] || '✦', x + w / 2, y + 122, 54, ['#b01e14', '#0d4356', '#38225f'][i],
+    text(ctx, boon.name, x + w / 2, y + 39, 24, '#fff', { align: 'center', serif: true, maxWidth: w - 110 });
+    text(ctx, `${BOONS.indexOf(boon) + 1}/${counts.boons}`, x + w - 14, y + 24, 13, '#ffd166',
+      { align: 'right' });
+    text(ctx, 'BOON', x + w - 14, y + 42, 10, '#ffd166', { align: 'right' });
+    // Large signature glyph in a gold ring, crescent-eye kite mark beside it.
+    ctx.strokeStyle = GOLD; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(x + w / 2, y + 104, 34, 0, Math.PI * 2); ctx.stroke();
+    text(ctx, BOON_GLYPHS[boon.icon] || '✦', x + w / 2, y + 122, 52, accent,
       { align: 'center', serif: true });
     text(ctx, boon.text, x + w / 2, y + 162, 18, INK, { align: 'center', maxWidth: w - 28 });
-    const forecast = boonForecast(campaign, boon, next);
-    text(ctx, forecast, x + w / 2, y + 194, 14.5, '#5a4632', { align: 'center', maxWidth: w - 24 });
+    ctx.strokeStyle = 'rgba(23,48,58,0.25)'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(x + 22, y + 176); ctx.lineTo(x + w - 22, y + 176); ctx.stroke();
+    boonEvidence(campaign, boon, next).forEach((line, j) => {
+      text(ctx, line, x + 22, y + 198 + j * 24, 14.5, j === 1 ? accent : '#3d3428',
+        { maxWidth: w - 44 });
+    });
     buttons.push({ x, y, w, h, action: 'boon', index: i });
   });
   panel(ctx, 150, 574, 980, 92);
-  const counts = catalogCounts();
   text(ctx, `STATE CHANGES — Boons owned ${campaign.boonsOwned.length}/${counts.boons} · Life ${campaign.life}/${campaign.maxLife}`
     + ` · Collection ${campaign.seenCards.size}/${counts.cards} · Deck ${counts.cards} cards reshuffles when empty`,
   174, 606, 16, '#fff', { maxWidth: 940 });
   text(ctx, lastDuel
     ? `Last duel: ${lastDuel.stats.damageDealt} damage dealt, ${lastDuel.stats.gusts} GUST, `
-      + `best play ${lastDuel.stats.bestPlay.name} ${lastDuel.stats.bestPlay.damage}. Every forecast below is engine math, not flavour.`
-    : 'Every forecast below is engine math, not flavour.',
+      + `best play ${lastDuel.stats.bestPlay.name} ${lastDuel.stats.bestPlay.damage}. Every number above is engine math, not flavour.`
+    : 'Every number above is engine math, not flavour.',
   174, 636, 15, '#cfe8ef', { maxWidth: 940 });
   footer(ctx);
 }
-function boonForecast(campaign, boon, next) {
+// Three evidence lines per boon, all computed from catalog + engine state:
+// the matchup vs the next rival, the before-to-after number, the combo it
+// feeds. Nothing here restates the effect line on the card.
+function boonEvidence(campaign, boon, next) {
   const s = campaign.boonState;
-  switch (boon.kind) {
-    case 'cap': return `Forecast: tension cap ${100 + (s.cap || 0)} → ${100 + (s.cap || 0) + boon.amount}`;
-    case 'gust': return `Forecast: GUST ${6 + (s.gust || 0)} → ${6 + (s.gust || 0) + boon.amount} damage`;
-    case 'trump': return `Forecast: trump bonus ${2 + (s.trump || 0)} → ${2 + (s.trump || 0) + boon.amount}`;
-    case 'counter': return `Forecast: counter bonus ${2 + (s.counter || 0)} → ${2 + (s.counter || 0) + boon.amount}`;
-    case 'damage': return `Forecast: every card +${(s.damage || 0) + boon.amount} damage vs ${next ? next.name : 'the crown'}`;
-    case 'life': return `Forecast: life ${campaign.life}/${campaign.maxLife} → ${campaign.life + boon.amount}/${campaign.maxLife + boon.amount}`;
-    case 'shield': return `Forecast: next duel starts Shield ${(s.shield || 0) + boon.amount}`;
-    case 'draw': return `Forecast: opening hand ${5 + (s.draw || 0)} → ${5 + (s.draw || 0) + boon.amount} cards`;
-    case 'lockResist': return `Forecast: rival lock penalty -${(s.lockResist || 0) + boon.amount}`;
-    case 'slack': return `Forecast: tension gain -${(s.slack || 0) + boon.amount} per card`;
-    case 'foresight': return 'Forecast: rival intent shown +1 turn ahead';
-    case 'freeSpin': return 'Forecast: compass spin adds 0 tension';
-    default: return 'Forecast: applied by the engine at once';
-  }
+  const after = { ...s, [boon.kind]: (s[boon.kind] || 0) + boon.amount };
+  const avgGain = (b) => CARDS.reduce((sum, c) => sum + tensionGain(c, b), 0) / CARDS.length;
+  const synergy = {
+    slack: 'SNAP SAVE', freeSpin: 'TRUMP CHAIN', counter: 'COUNTERBREAK',
+    gust: 'GUST', trump: 'TRUMP CHAIN', damage: 'GUST', shield: 'SNAP SAVE',
+    draw: 'RIBBON DANCE', lockResist: 'COUNTERBREAK', life: 'CRESCENT EYE',
+    cap: 'CRESCENT EYE', foresight: 'COUNTERBREAK',
+  }[boon.kind];
+  const combo = COMBOS.find((c) => c.name === synergy);
+  const lines = {
+    slack: [
+      next ? `Vs ${next.name} (locks ${next.lockSuit}): every card pulls less` : 'Every card pulls the string less',
+      `Avg tension gain ${avgGain(s).toFixed(1)} → ${avgGain(after).toFixed(1)} / card · cap ${tensionCap(s)}`,
+    ],
+    freeSpin: [
+      next ? `Vs ${next.name}: trump turns cost no string` : 'Trump turns cost no string',
+      `Avg spin tension ${(CARDS.reduce((sum, c) => sum + c.spin * 2, 0) / CARDS.length).toFixed(1)} → 0 · ${CARDS.filter((c) => c.spin > 0).length}/${CARDS.length} cards spin`,
+    ],
+    counter: (() => {
+      const suit = next ? SUITS.find((u) => counters(u.id, next.favSuit)) : null;
+      return [
+        suit ? `Vs ${next.name}: ${suit.id} counters her ${next.favSuit}` : 'Counter plays hit harder',
+        `Counter damage +${2 + (s.counter || 0)} → +${2 + (s.counter || 0) + boon.amount}${suit ? ` · ${CARDS.filter((c) => c.suit === suit.id).length} ${suit.id} cards` : ''}`,
+      ];
+    })(),
+    cap: ['String survives deeper into the duel',
+      `Tension cap ${tensionCap(s)} → ${tensionCap(after)} before the snap`],
+    gust: ['Same-suit streaks pay out harder',
+      `GUST damage +${6 + (s.gust || 0)} → +${6 + (s.gust || 0) + boon.amount} on the 3rd card`],
+    trump: ['Playing into the compass pays more',
+      `Trump bonus +${2 + (s.trump || 0)} → +${2 + (s.trump || 0) + boon.amount} damage`],
+    damage: [next ? `Every lane vs ${next.name} hits harder` : 'Every lane hits harder',
+      `Card damage +${s.damage || 0} → +${(s.damage || 0) + boon.amount} on all ${CARDS.length} cards`],
+    life: ['Walk into the next duel taller',
+      `Life ${campaign.life}/${campaign.maxLife} → ${campaign.life + boon.amount}/${campaign.maxLife + boon.amount}`],
+    shield: ['The first rival reply lands softer',
+      `Opening shield ${s.shield || 0} → ${(s.shield || 0) + boon.amount} each duel`],
+    draw: ['More lanes to choose from at the start',
+      `Opening hand ${5 + (s.draw || 0)} → ${5 + (s.draw || 0) + boon.amount} cards`],
+    lockResist: [next ? `${next.name}'s lock bites less` : 'Rival locks bite less',
+      `Lock penalty -${s.lockResist || 0} → -${(s.lockResist || 0) + boon.amount} on locked cards`],
+    foresight: ['Read the rival one turn earlier',
+      `Intent preview +${s.foresight || 0} → +${(s.foresight || 0) + boon.amount} turn ahead`],
+  }[boon.kind] || ['Applied by the engine at once', 'State changes the moment you pick it'];
+  const comboText = combo && boon.kind === 'counter'
+    ? combo.text.replace('+2', `+${2 + (s.counter || 0) + boon.amount}`) : combo?.text;
+  lines.push(combo ? `Synergy ${combo.name}: ${comboText}` : 'Synergy tracked by the audit');
+  return lines;
 }
 
 export function drawAudit(ctx, campaign, duel, lossDuel) {
