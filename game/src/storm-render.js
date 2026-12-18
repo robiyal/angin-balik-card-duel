@@ -191,36 +191,6 @@ function drawCardBack(ctx, x, y, w, h) {
   drawKite(ctx, x + w / 2, y + h * 0.42, w * 0.42, 0);
 }
 
-// V12: the rival's real hand, face up. Value, suit shape and short
-// name read at cover size; the telegraphed next reply carries a gold
-// frame and NEXT tag, the same card the forecast prices as the reply.
-function drawRivalMiniCard(ctx, card, x, y, isIntent) {
-  const suit = suitById(card.suit); const w = 58; const h = 82;
-  ctx.save();
-  if (isIntent) { ctx.shadowColor = GOLD; ctx.shadowBlur = 16; }
-  ctx.fillStyle = CREAM; ctx.strokeStyle = isIntent ? GOLD : suit.deep;
-  ctx.lineWidth = isIntent ? 4 : 2.5;
-  ctx.beginPath(); ctx.roundRect(x, y, w, h, 9); ctx.fill(); ctx.stroke();
-  ctx.shadowBlur = 0;
-  ctx.fillStyle = suit.color; ctx.beginPath(); ctx.roundRect(x, y, w, 24, 9); ctx.fill();
-  ctx.fillRect(x, y + 15, w, 9);
-  text(ctx, String(card.value), x + 7, y + 19, 21, '#fff', { serif: true });
-  drawSuitIcon(ctx, card.suit, x + w - 15, y + 12, 9, '#fff');
-  drawSuitIcon(ctx, card.suit, x + w / 2, y + 38, 10);
-  const words = card.name.split(' ');
-  text(ctx, words[0], x + w / 2, y + 56, 10.5, INK, { align: 'center', serif: true, maxWidth: w - 6 });
-  text(ctx, words.slice(1).join(' ') || card.suit, x + w / 2, y + 68, 10.5, INK,
-    { align: 'center', serif: true, maxWidth: w - 6 });
-  if (isIntent) {
-    ctx.fillStyle = GOLD; ctx.beginPath(); ctx.roundRect(x + 3, y + h - 13, w - 6, 11, 5); ctx.fill();
-    text(ctx, 'NEXT REPLY', x + w / 2, y + h - 4.5, 8.5, INK, { align: 'center', maxWidth: w - 8 });
-  } else {
-    text(ctx, `${card.suit} · cost ${card.cost}`, x + w / 2, y + h - 4, 8.5, suit.deep,
-      { align: 'center', maxWidth: w - 6 });
-  }
-  ctx.restore();
-}
-
 function drawCompass(ctx, state, cx, cy, r) {
   const trump = trumpSuit(state.compass);
   ctx.fillStyle = 'rgba(253,243,216,0.94)'; ctx.strokeStyle = GOLD; ctx.lineWidth = 4;
@@ -428,15 +398,8 @@ export function drawDuel(ctx, state) {
   // Rival hand backs top-left of the arena, clear of both kites.
   panel(ctx, 440, 92, 388, 38, 'rgba(8,38,52,0.72)');
   lifeBar(ctx, 452, 104, 364, state.rival.name, state.rivalLife, state.rivalMaxLife, '#e2483a');
-  // V12: rival hand face up in the same arena space the card backs
-  // held; gold NEXT REPLY card is state.rivalIntent, priced in the
-  // forecast panel as "Rival reply to you".
-  panel(ctx, 334, 132, 330, 120, 'rgba(8,38,52,0.55)');
-  state.rivalHand.forEach((card, i) => {
-    drawRivalMiniCard(ctx, card, 342 + i * 64, 138, card === state.rivalIntent);
-  });
-  pill(ctx, 342, 224, 314, 24, `${state.rival.name} HAND — OPEN · gold = next reply`,
-    'rgba(8,38,52,0.88)', '#ffe1a1', 12.5);
+  state.rivalHand.forEach((card, i) => drawCardBack(ctx, 352 + i * 52, 140, 46, 62));
+  pill(ctx, 352, 208, 254, 24, `${state.rival.name} HAND (5)`, 'rgba(8,38,52,0.78)', '#d9eef4');
   // V7: the rival's face holds the top-right of the arena; reads/lock
   // chips under the medallion tie the portrait to the memory system.
   drawRivalPortrait(ctx, state.campaign.rivalIndex, 878, 178, 58);
@@ -469,7 +432,12 @@ export function drawDuel(ctx, state) {
         : `Lock ${state.rival.lockSuit} arms at 2 reads`,
     `-${f.lockPenalty}`],
     ['Rival reply to you', String(f.rivalReply)],
-    ['Tension after', `${f.tensionAfter}/${f.tensionCap}`],
+    // V13: net tension with its engine components, so a slack card
+    // whose pull outweighs the slack never reads as inconsistent.
+    [`Tension net ${f.tensionAfter - state.tension >= 0 ? '+' : ''}${f.tensionAfter - state.tension}`
+      + ` (pull +${tensionGain(card, state.boons)}`
+      + `${card.abilityKind === 'slack' ? `, slack -${card.abilityAmount}` : ''})`,
+    `${f.tensionAfter}/${f.tensionCap}`],
     ['Trump becomes', f.trumpAfter],
     ['Lane after (you − rival)', (f.laneAfter >= 0 ? '+' : '') + f.laneAfter],
   ];
@@ -872,7 +840,7 @@ function drawBreakdown(ctx, duel, audit) {
 // Win screen: victory headline, grade, ledger, breakdown, campaign
 // state and the next rival's portrait. Next claims a boon, then the
 // next duel starts.
-export function drawWin(ctx, campaign, duel) {
+export function drawWin(ctx, campaign, duel, offers = []) {
   buttons.length = 0;
   drawSky(ctx, 13);
   ctx.fillStyle = 'rgba(255,190,60,0.16)'; ctx.fillRect(0, 0, W, H);
@@ -887,7 +855,29 @@ export function drawWin(ctx, campaign, duel) {
   text(ctx, `CAMPAIGN ${campaign.beaten.length}/${counts.rivals} BEATEN`, 920, 198, 17, GOLD, { maxWidth: 308 });
   text(ctx, `Boons owned ${campaign.boonsOwned.length}/${counts.boons}`, 920, 228, 16, '#fff', { maxWidth: 308 });
   text(ctx, `Collection ${campaign.seenCards.size}/${counts.cards} cards seen`, 920, 254, 16, '#fff', { maxWidth: 308 });
-  if (next) {
+  if (next && offers.length) {
+    // V13: the actual 3 boon offers the claim presents next, quantified
+    // with engine evidence vs the next rival — catalog depth visible
+    // in the dossier, same offers, preview only.
+    text(ctx, `CHOOSE NEXT — 3 OF ${counts.boons} BOONS`, 920, 286, 16, GOLD, { maxWidth: 308 });
+    offers.forEach((boon, i) => {
+      const y = 298 + i * 96;
+      ctx.fillStyle = CREAM; ctx.strokeStyle = GOLD; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.roundRect(920, y, 308, 88, 12); ctx.fill(); ctx.stroke();
+      text(ctx, BOON_GLYPHS[boon.icon] || '✦', 952, y + 58, 44,
+        ['#b01e14', '#0d4356', '#38225f'][i], { align: 'center', serif: true });
+      text(ctx, boon.name, 988, y + 28, 19, INK, { serif: true, maxWidth: 200 });
+      text(ctx, `${BOONS.indexOf(boon) + 1}/${counts.boons}`, 1216, y + 28, 14, '#8a6a1f',
+        { align: 'right' });
+      text(ctx, boon.text, 988, y + 52, 15.5, '#b01e14', { maxWidth: 228 });
+      text(ctx, boonEvidence(campaign, boon, next)[1], 988, y + 74, 13, '#3d3428',
+        { maxWidth: 228 });
+    });
+    text(ctx, `Next: ${next.name} · Life ${next.life} · reads ${next.favSuit}, locks ${next.lockSuit}`,
+      1074, 606, 14.5, '#ffe1a1', { align: 'center', maxWidth: 308 });
+    pill(ctx, 920, 616, 308, 42, '▶ NEXT — CLAIM A BOON', '#b01e14', '#fff', 16);
+    buttons.push({ x: 920, y: 616, w: 308, h: 42, action: 'claim' });
+  } else if (next) {
     text(ctx, 'NEXT RIVAL', 1074, 292, 15, GOLD, { align: 'center' });
     drawRivalPortrait(ctx, campaign.rivalIndex, 1074, 362, 56);
     text(ctx, next.name, 1074, 452, 24, '#fff', { align: 'center', serif: true, maxWidth: 308 });
