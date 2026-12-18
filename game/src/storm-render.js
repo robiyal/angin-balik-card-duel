@@ -32,9 +32,10 @@ function panel(ctx, x, y, w, h, fill = 'rgba(8,38,52,0.82)') {
   ctx.fillStyle = fill; ctx.strokeStyle = 'rgba(242,179,61,0.55)'; ctx.lineWidth = 1.5;
   ctx.beginPath(); ctx.roundRect(x, y, w, h, 14); ctx.fill(); ctx.stroke();
 }
-function pill(ctx, x, y, w, h, label, fill, color = '#fff') {
+function pill(ctx, x, y, w, h, label, fill, color = '#fff', size = 14) {
   ctx.fillStyle = fill; ctx.beginPath(); ctx.roundRect(x, y, w, h, h / 2); ctx.fill();
-  text(ctx, label, x + w / 2, y + h / 2 + 5, 14, color, { align: 'center', maxWidth: w - 16 });
+  text(ctx, label, x + w / 2, y + h / 2 + size * 0.36, size, color,
+    { align: 'center', maxWidth: w - 16 });
 }
 
 export function drawSky(ctx, seed = 7) {
@@ -196,9 +197,11 @@ function drawCompass(ctx, state, cx, cy, r) {
   ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
   SUITS.forEach((suit, i) => {
     const angle = -Math.PI / 2 + i * Math.PI / 2 - state.compass * Math.PI / 2;
-    const x = cx + Math.cos(angle) * r * 0.68; const y = cy + Math.sin(angle) * r * 0.68;
+    // V10: trump disc sits fully inside the compass rim, never
+    // clipping the gold edge.
+    const x = cx + Math.cos(angle) * r * 0.6; const y = cy + Math.sin(angle) * r * 0.6;
     if (suit.id === trump) {
-      ctx.fillStyle = suit.color; ctx.beginPath(); ctx.arc(x, y, r * 0.34, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = suit.color; ctx.beginPath(); ctx.arc(x, y, r * 0.3, 0, Math.PI * 2); ctx.fill();
     }
     drawSuitIcon(ctx, suit.id, x, y - 8, r * 0.17, suit.id === trump ? '#fff' : suit.color);
     text(ctx, suit.id, x, y + r * 0.3, 12, suit.id === trump ? '#fff' : suit.deep, { align: 'center' });
@@ -377,15 +380,15 @@ export function drawDuel(ctx, state) {
   drawKite(ctx, theirs.x, theirs.y, theirs.size, 0.34, {
     panels: ['#2e5f8a', '#1d4066', '#3f7fae', '#162f4d'], frame: '#cfe3f2', eye: '#1d4066',
   });
-  // Player life panel under the arena; our kite tip layers over its
-  // right edge, label and filled bar stay clear of the kite body.
-  panel(ctx, 322, 420, 230, 38, 'rgba(8,38,52,0.72)');
-  lifeBar(ctx, 334, 432, 206, 'YOU', state.playerLife, state.playerMaxLife, '#57c785');
   drawKite(ctx, ours.x, ours.y, ours.size, -0.2);
   drawClashSpark(ctx, 638, 282, 34);
+  // V10: player life on a solid dark pill drawn over the kite tip,
+  // clear of the hand, as legible as the rival bar.
+  panel(ctx, 326, 402, 238, 40, 'rgba(5,24,34,0.96)');
+  lifeBar(ctx, 338, 415, 214, 'YOU', state.playerLife, state.playerMaxLife, '#57c785');
   // Trump-turn labels on the arc ends, clear of panels and cards.
   pill(ctx, 579, 58, 118, 28, 'BADAI', suitById('BADAI').color, '#fff');
-  pill(ctx, 656, 424, 118, 28, '→ API', suitById('API').color, '#fff');
+  pill(ctx, 800, 398, 118, 28, '→ API', suitById('API').color, '#fff');
   // Rival hand backs top-left of the arena, clear of both kites.
   panel(ctx, 440, 92, 388, 38, 'rgba(8,38,52,0.72)');
   lifeBar(ctx, 452, 104, 364, state.rival.name, state.rivalLife, state.rivalMaxLife, '#e2483a');
@@ -477,24 +480,24 @@ export function drawDuel(ctx, state) {
 export function drawTitle(ctx, campaign) {
   buttons.length = 0;
   drawSky(ctx, 3);
-  drawKite(ctx, 288, 348, 252, -0.2);
+  drawKite(ctx, 272, 330, 302, -0.2);
   text(ctx, 'ANGIN BALIK', 640, 106, 88, CREAM, { serif: true, align: 'center', maxWidth: 940 });
   text(ctx, 'KITE DUEL OF THE MONSOON COURT', 640, 142, 23, GOLD, { align: 'center', maxWidth: 820 });
   // How to play, three steps, beside the kite.
   panel(ctx, 548, 168, 704, 262);
   text(ctx, 'HOW TO PLAY', 580, 204, 19, GOLD, { maxWidth: 640 });
   const steps = [
-    ['1', 'Pick a card', 'The forecast shows exact damage, rival reply and tension before you play.'],
-    ['2', 'Every card spins the compass', 'Trump turns each turn. Counter wheel: API → BADAI → BUMI → LAUT → API.'],
-    ['3', 'The rival reads you', 'Play one suit too often and it gets locked. Watch string tension — 100 snaps.'],
+    ['1', 'Pick a card', 'Forecast: exact damage, reply, tension.'],
+    ['2', 'Every card spins the compass', 'Trump turns. API → BADAI → BUMI → LAUT.'],
+    ['3', 'The rival reads you', 'Repeat a suit and it locks. Tension 100 snaps.'],
   ];
   steps.forEach(([n, head, body], i) => {
     const y = 248 + i * 62;
-    ctx.fillStyle = '#b01e14'; ctx.beginPath(); ctx.arc(600, y - 8, 17, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#b01e14'; ctx.beginPath(); ctx.arc(600, y - 8, 19, 0, Math.PI * 2); ctx.fill();
     ctx.strokeStyle = GOLD; ctx.lineWidth = 2; ctx.stroke();
-    text(ctx, n, 600, y, 19, '#fff', { align: 'center', serif: true });
-    text(ctx, head, 634, y, 20, '#fff', { serif: true, maxWidth: 590 });
-    text(ctx, body, 634, y + 26, 15.5, '#cfe8ef', { maxWidth: 592 });
+    text(ctx, n, 600, y, 21, '#fff', { align: 'center', serif: true });
+    text(ctx, head, 636, y, 23, '#fff', { serif: true, maxWidth: 590 });
+    text(ctx, body, 636, y + 28, 17.5, '#cfe8ef', { maxWidth: 592 });
   });
   // The ladder: four rival portraits with name, title and life.
   panel(ctx, 28, 442, 1224, 172);
@@ -510,8 +513,8 @@ export function drawTitle(ctx, campaign) {
       { align: 'center', maxWidth: 288 });
   });
   const first = RIVALS[Math.min(campaign.rivalIndex, RIVALS.length - 1)];
-  pill(ctx, 470, 626, 340, 44, `▶  START DUEL — ${first.name}`, '#b01e14', '#fff');
-  buttons.push({ x: 470, y: 626, w: 340, h: 44, action: 'start' });
+  pill(ctx, 410, 618, 460, 56, `▶  START DUEL — ${first.name}`, '#b01e14', '#fff', 22);
+  buttons.push({ x: 410, y: 618, w: 460, h: 56, action: 'start' });
   footer(ctx);
 }
 
@@ -750,14 +753,28 @@ function boonEvidence(campaign, boon, next) {
 // Shared result pieces: grade block, duel ledger and the score
 // breakdown whose components sum to the printed total. Win and loss
 // are separate full screens (V8), never one frame with an inset.
-function drawGradeBlock(ctx, duel, audit, headline) {
-  panel(ctx, 28, 96, 300, 300);
-  text(ctx, headline, 178, 132, 21, GOLD, { align: 'center', serif: true, maxWidth: 272 });
-  text(ctx, 'GRADE', 178, 168, 17, '#cfe8ef', { align: 'center' });
-  text(ctx, audit.grade, 178, 292, 132, '#ffd166', { align: 'center', serif: true });
-  text(ctx, `Score ${audit.total.toLocaleString('en-US')}`, 178, 340, 27, '#fff', { align: 'center', serif: true });
+// V10 result banner: the word itself is the first thing read at
+// thumbnail size — gold-green VICTORY, dark-red DEFEAT, full width.
+function drawResultBanner(ctx, word, rivalName, won) {
+  const grad = ctx.createLinearGradient(0, 84, W, 84);
+  if (won) { grad.addColorStop(0, '#8a5a08'); grad.addColorStop(0.5, '#d99a16'); grad.addColorStop(1, '#2e7d4f'); }
+  else { grad.addColorStop(0, '#2a060a'); grad.addColorStop(0.5, '#6e1220'); grad.addColorStop(1, '#1c0408'); }
+  ctx.fillStyle = grad; ctx.fillRect(0, 84, W, 62);
+  ctx.fillStyle = won ? '#ffe9a8' : '#ffb3a7'; ctx.fillRect(0, 84, W, 3); ctx.fillRect(0, 143, W, 3);
+  text(ctx, word, 640, 132, 52, won ? '#fff7dd' : '#ffd9d2',
+    { align: 'center', serif: true, maxWidth: 700 });
+  text(ctx, `vs ${rivalName}`, 1210, 126, 20, won ? '#fff7dd' : '#ffb3a7',
+    { align: 'right', maxWidth: 300 });
+}
+function drawGradeBlock(ctx, duel, audit, headline, won = true) {
+  panel(ctx, 28, 160, 300, 236, won ? 'rgba(46,64,20,0.88)' : 'rgba(46,16,20,0.9)');
+  text(ctx, headline, 178, 192, 18, won ? '#ffe1a1' : '#ffb3a7',
+    { align: 'center', serif: true, maxWidth: 272 });
+  text(ctx, audit.grade, 178, 302, 118, won ? '#ffd166' : '#e2483a',
+    { align: 'center', serif: true });
+  text(ctx, `Score ${audit.total.toLocaleString('en-US')}`, 178, 344, 27, '#fff', { align: 'center', serif: true });
   text(ctx, `Life ${duel.playerLife}/${duel.playerMaxLife} vs ${duel.rivalLife}/${duel.rivalMaxLife} · ${duel.stats.turns} turns`,
-    178, 372, 15, '#cfe8ef', { align: 'center', maxWidth: 272 });
+    178, 374, 15, '#cfe8ef', { align: 'center', maxWidth: 272 });
   // V6 duel ledger: the empty quarter under the grade now carries the
   // duel's recorded stats, every number from engine state.
   panel(ctx, 28, 410, 300, 256);
@@ -783,14 +800,14 @@ function drawGradeBlock(ctx, duel, audit, headline) {
 }
 function drawBreakdown(ctx, duel, audit) {
   // Breakdown: every row visible, components sum to the printed total.
-  panel(ctx, 352, 96, 520, 570);
-  text(ctx, 'SCORE BREAKDOWN — COMPONENTS SUM TO TOTAL', 376, 134, 16, GOLD, { maxWidth: 472 });
+  panel(ctx, 352, 160, 520, 506);
+  text(ctx, 'SCORE BREAKDOWN — COMPONENTS SUM TO TOTAL', 376, 196, 16, GOLD, { maxWidth: 472 });
   audit.parts.forEach((part, i) => {
-    const y = 186 + i * 50;
+    const y = 242 + i * 46;
     text(ctx, part.label, 376, y, 18, '#e8f6fa', { maxWidth: 360 });
     text(ctx, `+${part.points}`, 848, y, 19, '#ffd166', { align: 'right' });
   });
-  const sumY = 186 + audit.parts.length * 50 + 14;
+  const sumY = 242 + audit.parts.length * 46 + 10;
   ctx.strokeStyle = GOLD; ctx.lineWidth = 2;
   ctx.beginPath(); ctx.moveTo(376, sumY - 24); ctx.lineTo(848, sumY - 24); ctx.stroke();
   text(ctx, 'TOTAL', 376, sumY + 8, 19, '#fff', { serif: true });
@@ -813,32 +830,34 @@ function drawBreakdown(ctx, duel, audit) {
 export function drawWin(ctx, campaign, duel) {
   buttons.length = 0;
   drawSky(ctx, 13);
+  ctx.fillStyle = 'rgba(255,190,60,0.16)'; ctx.fillRect(0, 0, W, H);
   header(ctx, campaign, 'VICTORY — DUEL RESULT');
+  drawResultBanner(ctx, 'VICTORY', duel.rival.name, true);
   const audit = auditScore(duel.stats, true);
   const next = RIVALS[campaign.rivalIndex] || null;
-  drawGradeBlock(ctx, duel, audit, `VICTORY vs ${duel.rival.name}`);
+  drawGradeBlock(ctx, duel, audit, 'GRADE', true);
   drawBreakdown(ctx, duel, audit);
-  panel(ctx, 896, 96, 356, 570);
+  panel(ctx, 896, 160, 356, 506, 'rgba(46,64,20,0.82)');
   const counts = catalogCounts();
-  text(ctx, `CAMPAIGN ${campaign.beaten.length}/${counts.rivals} BEATEN`, 920, 134, 17, GOLD, { maxWidth: 308 });
-  text(ctx, `Boons owned ${campaign.boonsOwned.length}/${counts.boons}`, 920, 166, 16, '#fff', { maxWidth: 308 });
-  text(ctx, `Collection ${campaign.seenCards.size}/${counts.cards} cards seen`, 920, 194, 16, '#fff', { maxWidth: 308 });
+  text(ctx, `CAMPAIGN ${campaign.beaten.length}/${counts.rivals} BEATEN`, 920, 198, 17, GOLD, { maxWidth: 308 });
+  text(ctx, `Boons owned ${campaign.boonsOwned.length}/${counts.boons}`, 920, 228, 16, '#fff', { maxWidth: 308 });
+  text(ctx, `Collection ${campaign.seenCards.size}/${counts.cards} cards seen`, 920, 254, 16, '#fff', { maxWidth: 308 });
   if (next) {
-    text(ctx, 'NEXT RIVAL', 1074, 246, 15, GOLD, { align: 'center' });
-    drawRivalPortrait(ctx, campaign.rivalIndex, 1074, 330, 62);
-    text(ctx, next.name, 1074, 430, 24, '#fff', { align: 'center', serif: true, maxWidth: 308 });
-    text(ctx, `${next.title} · Life ${next.life}`, 1074, 458, 15, '#cfe8ef', { align: 'center', maxWidth: 308 });
-    text(ctx, `Tell: ${next.tell}.`, 1074, 486, 15.5, '#ffe1a1', { align: 'center', maxWidth: 308 });
-    pill(ctx, 920, 540, 308, 46, '▶ NEXT — CLAIM A BOON', '#b01e14', '#fff');
-    buttons.push({ x: 920, y: 540, w: 308, h: 46, action: 'claim' });
+    text(ctx, 'NEXT RIVAL', 1074, 292, 15, GOLD, { align: 'center' });
+    drawRivalPortrait(ctx, campaign.rivalIndex, 1074, 362, 56);
+    text(ctx, next.name, 1074, 452, 24, '#fff', { align: 'center', serif: true, maxWidth: 308 });
+    text(ctx, `${next.title} · Life ${next.life}`, 1074, 480, 15, '#cfe8ef', { align: 'center', maxWidth: 308 });
+    text(ctx, `Tell: ${next.tell}.`, 1074, 506, 15.5, '#ffe1a1', { align: 'center', maxWidth: 308 });
+    pill(ctx, 920, 532, 308, 48, '▶ NEXT — CLAIM A BOON', '#b01e14', '#fff', 16);
+    buttons.push({ x: 920, y: 532, w: 308, h: 48, action: 'claim' });
     text(ctx, `Then duel ${campaign.rivalIndex + 1} of ${counts.rivals}: ${next.name}`,
-      1074, 618, 14, '#cfe8ef', { align: 'center', maxWidth: 308 });
+      1074, 616, 14, '#cfe8ef', { align: 'center', maxWidth: 308 });
   } else {
-    drawKite(ctx, 1074, 330, 120);
-    text(ctx, 'The Monsoon Court is yours.', 1074, 470, 19, '#ffe1a1', { align: 'center', serif: true, maxWidth: 308 });
-    text(ctx, 'All 4 rival kite masters beaten.', 1074, 500, 15, '#cfe8ef', { align: 'center', maxWidth: 308 });
-    pill(ctx, 920, 540, 308, 46, '↻ PLAY AGAIN', '#b01e14', '#fff');
-    buttons.push({ x: 920, y: 540, w: 308, h: 46, action: 'restart' });
+    drawKite(ctx, 1074, 360, 110);
+    text(ctx, 'The Monsoon Court is yours.', 1074, 492, 19, '#ffe1a1', { align: 'center', serif: true, maxWidth: 308 });
+    text(ctx, 'All 4 rival kite masters beaten.', 1074, 520, 15, '#cfe8ef', { align: 'center', maxWidth: 308 });
+    pill(ctx, 920, 548, 308, 48, '↻ PLAY AGAIN', '#b01e14', '#fff', 16);
+    buttons.push({ x: 920, y: 548, w: 308, h: 48, action: 'restart' });
   }
   footer(ctx);
 }
@@ -848,19 +867,20 @@ export function drawWin(ctx, campaign, duel) {
 export function drawLoss(ctx, campaign, duel) {
   buttons.length = 0;
   drawSky(ctx, 17);
-  ctx.fillStyle = 'rgba(64,12,18,0.38)'; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = 'rgba(64,12,18,0.58)'; ctx.fillRect(0, 0, W, H);
   header(ctx, campaign, 'DEFEAT — DUEL RESULT');
+  drawResultBanner(ctx, 'DEFEAT', duel.rival.name, false);
   const audit = auditScore(duel.stats, false);
-  drawGradeBlock(ctx, duel, audit, `DEFEAT vs ${duel.rival.name}`);
+  drawGradeBlock(ctx, duel, audit, 'GRADE', false);
   drawBreakdown(ctx, duel, audit);
-  panel(ctx, 896, 96, 356, 570, 'rgba(46,16,20,0.88)');
+  panel(ctx, 896, 160, 356, 506, 'rgba(46,16,20,0.92)');
   const counts = catalogCounts();
   text(ctx, `${duel.rival.name} WINS ${duel.rivalLife} TO ${duel.playerLife}`,
-    1074, 134, 18, '#ffb3a7', { align: 'center', serif: true, maxWidth: 308 });
-  drawRivalPortrait(ctx, campaign.rivalIndex, 1074, 222, 58);
-  text(ctx, duel.rival.title, 1074, 310, 15, '#ffd9d2', { align: 'center', maxWidth: 308 });
+    1074, 196, 18, '#ffb3a7', { align: 'center', serif: true, maxWidth: 308 });
+  drawRivalPortrait(ctx, campaign.rivalIndex, 1074, 268, 52);
+  text(ctx, duel.rival.title, 1074, 344, 15, '#ffd9d2', { align: 'center', maxWidth: 308 });
   text(ctx, `Campaign ends at duel ${campaign.rivalIndex + 1} of ${counts.rivals}`,
-    1074, 334, 13.5, '#cfe8ef', { align: 'center', maxWidth: 308 });
+    1074, 366, 13.5, '#cfe8ef', { align: 'center', maxWidth: 308 });
   const cause = [
     ['Damage dealt', String(duel.stats.damageDealt)],
     ['Damage taken', String(duel.stats.damageTaken)],
@@ -869,18 +889,18 @@ export function drawLoss(ctx, campaign, duel) {
     ['Peak tension', String(duel.stats.peakTension)],
     ['String snaps', String(duel.stats.snaps)],
   ];
-  text(ctx, 'CAUSE IN NUMBERS', 920, 370, 15, GOLD, { maxWidth: 308 });
+  text(ctx, 'CAUSE IN NUMBERS', 920, 398, 15, GOLD, { maxWidth: 308 });
   cause.forEach(([label, value], i) => {
-    const y = 398 + i * 26;
+    const y = 424 + i * 24;
     text(ctx, label, 920, y, 15, '#ffd9d2', { maxWidth: 200 });
     text(ctx, value, 1228, y, 16, '#fff', { align: 'right' });
   });
   text(ctx, `Lesson: counter ${duel.rival.favSuit}, change suits before the lock,`,
-    920, 562, 14.5, '#ffe1a1', { maxWidth: 308 });
+    920, 578, 14.5, '#ffe1a1', { maxWidth: 308 });
   text(ctx, 'and break tension before it peaks at 100.',
-    920, 586, 14.5, '#ffe1a1', { maxWidth: 308 });
-  pill(ctx, 920, 606, 308, 44, '↻ RETRY THE COURT', '#7e1d16', '#fff');
-  buttons.push({ x: 920, y: 606, w: 308, h: 44, action: 'restart' });
+    920, 600, 14.5, '#ffe1a1', { maxWidth: 308 });
+  pill(ctx, 920, 616, 308, 42, '↻ RETRY THE COURT', '#7e1d16', '#fff', 16);
+  buttons.push({ x: 920, y: 616, w: 308, h: 42, action: 'restart' });
   footer(ctx);
 }
 export { counters };
