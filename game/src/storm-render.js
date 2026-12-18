@@ -145,11 +145,11 @@ export function drawSuitIcon(ctx, suitId, x, y, r, color) {
   ctx.restore();
 }
 
-function header(ctx, campaign, rightLabel) {
+function header(ctx, campaign, rightLabel, campaignN = null) {
   text(ctx, 'ANGIN BALIK', 28, 52, 46, CREAM, { serif: true, maxWidth: 430 });
   text(ctx, 'Kite Duel of the Monsoon Court — every card turns the trump', 30, 76, 15, '#bfe3ec', { maxWidth: 520 });
   const counts = catalogCounts();
-  pill(ctx, 872, 18, 380, 34, `CAMPAIGN ${Math.min(campaign.rivalIndex + 1, 4)}/${counts.rivals} · ${rightLabel}`, 'rgba(8,38,52,0.85)', GOLD);
+  pill(ctx, 872, 18, 380, 34, `CAMPAIGN ${campaignN === null ? Math.min(campaign.rivalIndex + 1, 4) : campaignN}/${counts.rivals} · ${rightLabel}`, 'rgba(8,38,52,0.85)', GOLD);
 }
 function footer(ctx) {
   ctx.fillStyle = 'rgba(5,24,34,0.92)'; ctx.fillRect(0, H - 34, W, 34);
@@ -370,7 +370,7 @@ export function drawDuel(ctx, state) {
     : `${state.rival.name} ${state.rival.tell}`;
   text(ctx, lockLine, 40, 416, 14.5, lock.lockedSuit ? '#ffb3a7' : '#d9eef4', { maxWidth: 262 });
   text(ctx, `Intent next: ${state.rivalIntent.name} ${state.rivalIntent.value} ${state.rivalIntent.suit}`,
-    40, 440, 14.5, '#ffe1a1', { maxWidth: 262 });
+    40, 435, 14, '#ffe1a1', { maxWidth: 262 });
 
   // Centre sky V2: two kites in open duel. Ours (red-gold crescent eye)
   // low-left, Pak Jalu's indigo kite high-right, strings crossed taut at
@@ -781,8 +781,8 @@ function drawResultBanner(ctx, word, rivalName, won) {
 }
 function drawGradeBlock(ctx, duel, audit, headline, won = true) {
   panel(ctx, 28, 160, 300, 236, won ? 'rgba(46,64,20,0.88)' : 'rgba(46,16,20,0.9)');
-  text(ctx, headline, 178, 192, 18, won ? '#ffe1a1' : '#ffb3a7',
-    { align: 'center', serif: true, maxWidth: 272 });
+  text(ctx, headline, 178, 199, 17, won ? '#ffe1a1' : '#ffb3a7',
+    { align: 'center', maxWidth: 272 });
   text(ctx, audit.grade, 178, 302, 118, won ? '#ffd166' : '#e2483a',
     { align: 'center', serif: true });
   text(ctx, `Score ${audit.total.toLocaleString('en-US')}`, 178, 344, 27, '#fff', { align: 'center', serif: true });
@@ -823,8 +823,8 @@ function drawBreakdown(ctx, duel, audit) {
   const sumY = 242 + audit.parts.length * 46 + 10;
   ctx.strokeStyle = GOLD; ctx.lineWidth = 2;
   ctx.beginPath(); ctx.moveTo(376, sumY - 24); ctx.lineTo(848, sumY - 24); ctx.stroke();
-  text(ctx, 'TOTAL', 376, sumY + 8, 19, '#fff', { serif: true });
-  text(ctx, audit.total.toLocaleString('en-US'), 848, sumY + 8, 22, '#ffd166', { align: 'right', serif: true });
+  text(ctx, 'TOTAL', 376, sumY + 15, 18, '#fff');
+  text(ctx, audit.total.toLocaleString('en-US'), 848, sumY + 15, 22, '#ffd166', { align: 'right', serif: true });
   const tp = duel.stats.turningPoint;
   text(ctx, 'TURNING POINT', 376, sumY + 58, 15, GOLD, { maxWidth: 472 });
   text(ctx, tp
@@ -844,7 +844,7 @@ export function drawWin(ctx, campaign, duel, offers = []) {
   buttons.length = 0;
   drawSky(ctx, 13);
   ctx.fillStyle = 'rgba(255,190,60,0.16)'; ctx.fillRect(0, 0, W, H);
-  header(ctx, campaign, 'VICTORY — DUEL RESULT');
+  header(ctx, campaign, 'VICTORY — DUEL RESULT', campaign.beaten.length);
   drawResultBanner(ctx, 'VICTORY', duel.rival.name, true);
   const audit = auditScore(duel.stats, true);
   const next = RIVALS[campaign.rivalIndex] || null;
@@ -866,8 +866,8 @@ export function drawWin(ctx, campaign, duel, offers = []) {
       ctx.beginPath(); ctx.roundRect(920, y, 308, 88, 12); ctx.fill(); ctx.stroke();
       text(ctx, BOON_GLYPHS[boon.icon] || '✦', 952, y + 58, 44,
         ['#b01e14', '#0d4356', '#38225f'][i], { align: 'center', serif: true });
-      text(ctx, boon.name, 988, y + 28, 19, INK, { serif: true, maxWidth: 200 });
-      text(ctx, `${BOONS.indexOf(boon) + 1}/${counts.boons}`, 1216, y + 28, 14, '#8a6a1f',
+      text(ctx, boon.name, 988, y + 35, 18, INK, { maxWidth: 200 });
+      text(ctx, `${BOONS.indexOf(boon) + 1}/${counts.boons}`, 1216, y + 34, 14, '#8a6a1f',
         { align: 'right' });
       text(ctx, boon.text, 988, y + 52, 15.5, '#b01e14', { maxWidth: 228 });
       text(ctx, boonEvidence(campaign, boon, next)[1], 988, y + 74, 13, '#3d3428',
