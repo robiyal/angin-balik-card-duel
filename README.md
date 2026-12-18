@@ -18,9 +18,9 @@ and resource in one meter — strong cards pull it toward the snap point.
   each with a readable tell, plus a codex/atlas of the full catalog and
   the counter wheel API → BADAI → BUMI → LAUT → API.
 - **12 boons** drafted between duels, every one forecast in numbers.
-- **Graded audit** after every duel: score components that sum to the
-  total, the turning point in numbers, and a loss audit inset — defeat
-  proves the system too.
+- **Win and loss screens** after every duel: grade, score components
+  that sum to the total, the turning point in numbers, and on defeat
+  the cause in engine numbers — defeat proves the system too.
 - 8 wind patterns, 6 tracked combos, 3 difficulties, synthesized sound,
   bundled OFL fonts (Noto Serif Display + Noto Sans), zero network requests.
 
@@ -44,8 +44,8 @@ Add `?seed=12345` to replay a specific run.
   gust combo, consequence preview, kite duel engine, Monsoon Court
   campaign, storm renderer). All art is drawn in code; all sound is
   WebAudio oscillators. Zero external requests.
-- `screenshots/` — four 1280×720 renders of the game itself: the duel
-  table with forecast, the codex catalog, the boon reward, the graded audit.
+- `screenshots/` — four 1280×720 renders of the game itself: the title
+  screen, the duel table with forecast, the win screen, the loss screen.
 - `main.ts` — the hand-in program: copies `game/` and `screenshots/` to
   the output directory and writes `dossier.json` via `vendor/makefun-game.ts`.
 - `serve.ts` — tiny static server for local play-testing.
