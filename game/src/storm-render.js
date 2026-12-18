@@ -250,6 +250,98 @@ function tautString(ctx, x0, y0, x1, y1, color, width) {
   ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
 }
 
+// V7 rival presence: a portrait medallion so the duel has a face, not
+// only a name. Each rival gets skin, headwear and hair from one shared
+// language; the eyes look left, toward the player's kite.
+const RIVAL_LOOKS = [
+  { skin: '#b97a4e', shade: '#8a5530', wrap: '#1d4066', trim: '#ffd166', hair: '#e8e2d4', beard: true },
+  { skin: '#c98a5a', shade: '#9a6238', wrap: '#7a1f2b', trim: '#ffd166', hair: '#241a16', beard: false },
+  { skin: '#a06a42', shade: '#754a2a', wrap: '#14532d', trim: '#e8e2d4', hair: '#3a2a1e', beard: true },
+  { skin: '#d09a68', shade: '#a87444', wrap: '#4c2a6e', trim: '#ffd166', hair: '#17121e', beard: false },
+];
+function drawRivalPortrait(ctx, rivalIndex, cx, cy, r) {
+  const look = RIVAL_LOOKS[rivalIndex % RIVAL_LOOKS.length];
+  ctx.save();
+  ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.clip();
+  const bg = ctx.createRadialGradient(cx - r * 0.3, cy - r * 0.4, r * 0.2, cx, cy, r * 1.25);
+  bg.addColorStop(0, '#2e6b7a'); bg.addColorStop(1, '#0d2f42');
+  ctx.fillStyle = bg; ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
+  // Shoulders and robe.
+  ctx.fillStyle = look.wrap;
+  ctx.beginPath();
+  ctx.moveTo(cx - r, cy + r); ctx.quadraticCurveTo(cx - r * 0.72, cy + r * 0.42, cx - r * 0.3, cy + r * 0.52);
+  ctx.lineTo(cx + r * 0.3, cy + r * 0.52);
+  ctx.quadraticCurveTo(cx + r * 0.72, cy + r * 0.42, cx + r, cy + r);
+  ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = look.trim; ctx.lineWidth = r * 0.07;
+  ctx.beginPath(); ctx.moveTo(cx - r * 0.3, cy + r * 0.52); ctx.lineTo(cx, cy + r * 0.86);
+  ctx.lineTo(cx + r * 0.3, cy + r * 0.52); ctx.stroke();
+  // Neck and face.
+  ctx.fillStyle = look.shade;
+  ctx.fillRect(cx - r * 0.16, cy + r * 0.3, r * 0.32, r * 0.3);
+  ctx.fillStyle = look.skin;
+  ctx.beginPath(); ctx.ellipse(cx, cy - r * 0.02, r * 0.42, r * 0.52, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = look.shade;
+  ctx.beginPath(); ctx.ellipse(cx + r * 0.3, cy + r * 0.08, r * 0.14, r * 0.4, 0, 0, Math.PI * 2); ctx.fill();
+  // Ears.
+  ctx.fillStyle = look.skin;
+  for (const s of [-1, 1]) {
+    ctx.beginPath(); ctx.ellipse(cx + s * r * 0.43, cy, r * 0.09, r * 0.15, 0, 0, Math.PI * 2); ctx.fill();
+  }
+  // Headwrap with a knot and gold trim.
+  ctx.fillStyle = look.wrap;
+  ctx.beginPath();
+  ctx.moveTo(cx - r * 0.5, cy - r * 0.28);
+  ctx.quadraticCurveTo(cx - r * 0.46, cy - r * 0.86, cx, cy - r * 0.88);
+  ctx.quadraticCurveTo(cx + r * 0.5, cy - r * 0.86, cx + r * 0.5, cy - r * 0.24);
+  ctx.quadraticCurveTo(cx, cy - r * 0.44, cx - r * 0.5, cy - r * 0.28);
+  ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = look.trim; ctx.lineWidth = r * 0.06;
+  ctx.beginPath(); ctx.moveTo(cx - r * 0.48, cy - r * 0.3);
+  ctx.quadraticCurveTo(cx, cy - r * 0.5, cx + r * 0.48, cy - r * 0.26); ctx.stroke();
+  ctx.fillStyle = look.wrap;
+  ctx.beginPath(); ctx.ellipse(cx + r * 0.42, cy - r * 0.72, r * 0.17, r * 0.13, 0.6, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = look.trim;
+  ctx.beginPath(); ctx.arc(cx, cy - r * 0.52, r * 0.07, 0, Math.PI * 2); ctx.fill();
+  // Brows, eyes looking left at the player's kite, nose.
+  ctx.strokeStyle = look.hair; ctx.lineCap = 'round'; ctx.lineWidth = r * 0.07;
+  ctx.beginPath(); ctx.moveTo(cx - r * 0.3, cy - r * 0.18); ctx.lineTo(cx - r * 0.08, cy - r * 0.13); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(cx + r * 0.08, cy - r * 0.13); ctx.lineTo(cx + r * 0.3, cy - r * 0.18); ctx.stroke();
+  for (const s of [-1, 1]) {
+    ctx.fillStyle = '#fff7ea';
+    ctx.beginPath(); ctx.ellipse(cx + s * r * 0.19, cy - r * 0.04, r * 0.1, r * 0.065, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#1c1410';
+    ctx.beginPath(); ctx.arc(cx + s * r * 0.19 - r * 0.04, cy - r * 0.04, r * 0.045, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.strokeStyle = look.shade; ctx.lineWidth = r * 0.05;
+  ctx.beginPath(); ctx.moveTo(cx - r * 0.02, cy + r * 0.02);
+  ctx.quadraticCurveTo(cx - r * 0.08, cy + r * 0.2, cx + r * 0.03, cy + r * 0.24); ctx.stroke();
+  if (look.beard) {
+    // White beard and moustache frame the mouth.
+    ctx.fillStyle = look.hair;
+    ctx.beginPath();
+    ctx.moveTo(cx - r * 0.4, cy + r * 0.08);
+    ctx.quadraticCurveTo(cx - r * 0.44, cy + r * 0.62, cx, cy + r * 0.78);
+    ctx.quadraticCurveTo(cx + r * 0.44, cy + r * 0.62, cx + r * 0.4, cy + r * 0.08);
+    ctx.quadraticCurveTo(cx + r * 0.2, cy + r * 0.34, cx, cy + r * 0.34);
+    ctx.quadraticCurveTo(cx - r * 0.2, cy + r * 0.34, cx - r * 0.4, cy + r * 0.08);
+    ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(cx, cy + r * 0.3, r * 0.2, r * 0.07, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#7a4a34'; ctx.lineWidth = r * 0.045;
+    ctx.beginPath(); ctx.moveTo(cx - r * 0.11, cy + r * 0.4);
+    ctx.quadraticCurveTo(cx, cy + r * 0.45, cx + r * 0.11, cy + r * 0.4); ctx.stroke();
+  } else {
+    ctx.strokeStyle = '#7a3b2e'; ctx.lineWidth = r * 0.055;
+    ctx.beginPath(); ctx.moveTo(cx - r * 0.14, cy + r * 0.34);
+    ctx.quadraticCurveTo(cx, cy + r * 0.42, cx + r * 0.14, cy + r * 0.34); ctx.stroke();
+  }
+  ctx.restore();
+  ctx.strokeStyle = GOLD; ctx.lineWidth = 4;
+  ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
+  ctx.strokeStyle = 'rgba(253,243,216,0.65)'; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.arc(cx, cy, r - 5, 0, Math.PI * 2); ctx.stroke();
+}
+
 export function drawDuel(ctx, state) {
   buttons.length = 0;
   drawSky(ctx, state.seed);
@@ -296,6 +388,11 @@ export function drawDuel(ctx, state) {
   lifeBar(ctx, 452, 104, 364, state.rival.name, state.rivalLife, state.rivalMaxLife, '#e2483a');
   state.rivalHand.forEach((card, i) => drawCardBack(ctx, 352 + i * 52, 140, 46, 62));
   pill(ctx, 352, 208, 254, 24, `${state.rival.name} HAND (5)`, 'rgba(8,38,52,0.78)', '#d9eef4');
+  // V7: the rival's face holds the top-right of the arena; reads/lock
+  // chips under the medallion tie the portrait to the memory system.
+  drawRivalPortrait(ctx, state.campaign.rivalIndex, 878, 178, 58);
+  pill(ctx, 798, 244, 142, 26, `READS ${state.rival.favSuit}`, 'rgba(8,38,52,0.85)', '#ffe1a1');
+  pill(ctx, 798, 276, 142, 26, `LOCKS ${state.rival.lockSuit}`, suitById(state.rival.lockSuit).color, '#fff');
 
   // Right forecast panel: exact numbers from the engine preview.
   const card = state.hand[state.selected];
