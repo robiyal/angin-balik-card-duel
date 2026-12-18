@@ -355,29 +355,101 @@ export function drawTitle(ctx, campaign) {
   footer(ctx);
 }
 
+// V4 codex identity: one drawn glyph per ability kind, so the 36 cards
+// read as 36 distinct tools, not four suit icons repeated nine times.
+function drawAbilityGlyph(ctx, kind, x, y, r, color) {
+  ctx.save(); ctx.translate(x, y);
+  ctx.fillStyle = color; ctx.strokeStyle = color; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  if (kind === 'burn') { // flame with a gold heart
+    ctx.beginPath(); ctx.moveTo(0, -r);
+    ctx.bezierCurveTo(r * 0.95, -r * 0.15, r * 0.7, r * 0.85, 0, r);
+    ctx.bezierCurveTo(-r * 0.7, r * 0.85, -r * 0.95, -r * 0.15, 0, -r); ctx.fill();
+    ctx.fillStyle = GOLD; ctx.beginPath(); ctx.arc(0, r * 0.38, r * 0.34, 0, Math.PI * 2); ctx.fill();
+  } else if (kind === 'shield') { // kite-shield outline with a spar cross
+    ctx.lineWidth = r * 0.3; ctx.beginPath();
+    ctx.moveTo(0, -r); ctx.lineTo(r * 0.85, -r * 0.55); ctx.lineTo(r * 0.85, r * 0.25);
+    ctx.quadraticCurveTo(r * 0.85, r * 0.8, 0, r);
+    ctx.quadraticCurveTo(-r * 0.85, r * 0.8, -r * 0.85, r * 0.25);
+    ctx.lineTo(-r * 0.85, -r * 0.55); ctx.closePath(); ctx.stroke();
+    ctx.lineWidth = r * 0.22; ctx.beginPath();
+    ctx.moveTo(0, -r * 0.72); ctx.lineTo(0, r * 0.66);
+    ctx.moveTo(-r * 0.58, -r * 0.1); ctx.lineTo(r * 0.58, -r * 0.1); ctx.stroke();
+  } else if (kind === 'mend') { // heart, the life mend
+    ctx.beginPath(); ctx.moveTo(0, r * 0.9);
+    ctx.bezierCurveTo(-r * 1.15, r * 0.1, -r * 0.72, -r * 0.95, 0, -r * 0.38);
+    ctx.bezierCurveTo(r * 0.72, -r * 0.95, r * 1.15, r * 0.1, 0, r * 0.9); ctx.fill();
+  } else if (kind === 'slack') { // loose string sagging, tension let out
+    ctx.lineWidth = r * 0.3; ctx.beginPath();
+    ctx.moveTo(-r, -r * 0.55);
+    ctx.bezierCurveTo(-r * 0.4, r * 0.75, r * 0.4, r * 0.75, r, -r * 0.55); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0, r * 0.28); ctx.lineTo(0, r * 0.95);
+    ctx.moveTo(-r * 0.34, r * 0.62); ctx.lineTo(0, r * 0.98); ctx.lineTo(r * 0.34, r * 0.62); ctx.stroke();
+  } else if (kind === 'spin') { // compass turn: arc + arrowhead
+    ctx.lineWidth = r * 0.3; ctx.beginPath();
+    ctx.arc(0, 0, r * 0.78, -Math.PI * 0.35, Math.PI * 1.25); ctx.stroke();
+    const ax = Math.cos(-Math.PI * 0.35) * r * 0.78; const ay = Math.sin(-Math.PI * 0.35) * r * 0.78;
+    ctx.beginPath(); ctx.moveTo(ax + r * 0.42, ay - r * 0.1); ctx.lineTo(ax - r * 0.3, ay - r * 0.42);
+    ctx.lineTo(ax - r * 0.05, ay + r * 0.38); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.arc(0, 0, r * 0.2, 0, Math.PI * 2); ctx.fill();
+  } else { // draw: a fresh card sliding out of the deck
+    ctx.lineWidth = r * 0.26;
+    ctx.strokeRect(-r * 0.78, -r * 0.55, r * 1.05, r * 1.45);
+    ctx.fillRect(-r * 0.2, -r * 0.95, r * 1.05, r * 1.45);
+    ctx.fillStyle = CREAM; ctx.beginPath();
+    ctx.moveTo(r * 0.32, -r * 0.72); ctx.lineTo(r * 0.62, -r * 0.22);
+    ctx.lineTo(r * 0.32, r * 0.28); ctx.lineTo(r * 0.02, -r * 0.22); ctx.closePath(); ctx.fill();
+  }
+  ctx.restore();
+}
+// Gold crescent-eye seal: this card is in the seen collection.
+function drawSeenSeal(ctx, x, y, r) {
+  ctx.save(); ctx.translate(x, y);
+  ctx.fillStyle = GOLD; ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#7e1d16'; ctx.lineWidth = 1.6; ctx.stroke();
+  ctx.fillStyle = '#b01e14'; ctx.beginPath(); ctx.arc(0, 0, r * 0.62, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = GOLD; ctx.beginPath(); ctx.arc(r * 0.3, -r * 0.18, r * 0.5, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+
 export function drawCodex(ctx, campaign) {
   buttons.length = 0;
   drawSky(ctx, 5);
   header(ctx, campaign, 'CODEX / CATALOG');
   const counts = catalogCounts();
-  text(ctx, `${counts.cards} NAMED CARDS — ${counts.suits} SUITS x 9`, 28, 112, 18, GOLD, { maxWidth: 560 });
+  text(ctx, `${counts.cards} NAMED CARDS — ${counts.suits} SUITS x 9`, 28, 112, 18, GOLD, { maxWidth: 380 });
+  text(ctx, `glyph = ability · ◆ = rank tier · gold seal = seen ${campaign.seenCards.size}/${counts.cards}`,
+    884, 112, 13, '#cfe8ef', { align: 'right', maxWidth: 470 });
   // Catalog grid: one row per suit, values 1..9, unique names + abilities.
   SUITS.forEach((suit, row) => {
     const y = 126 + row * 122;
     pill(ctx, 28, y + 34, 76, 30, suit.id, suit.color, '#fff');
     CARDS.filter((c) => c.suit === suit.id).forEach((card, col) => {
       const x = 114 + col * 86;
-      ctx.fillStyle = CREAM; ctx.strokeStyle = suit.deep; ctx.lineWidth = 2;
+      const seen = campaign.seenCards.has(card.id);
+      ctx.fillStyle = CREAM; ctx.strokeStyle = seen ? GOLD : suit.deep;
+      ctx.lineWidth = seen ? 3.5 : 2;
       ctx.beginPath(); ctx.roundRect(x, y, 80, 112, 9); ctx.fill(); ctx.stroke();
       ctx.fillStyle = suit.color; ctx.beginPath(); ctx.roundRect(x, y, 80, 30, 9); ctx.fill();
       ctx.fillRect(x, y + 20, 80, 10);
-      text(ctx, `${card.value} ${card.suit}`, x + 40, y + 21, 13.5, '#fff', { align: 'center', maxWidth: 74 });
-      drawSuitIcon(ctx, card.suit, x + 40, y + 52, 15);
-      text(ctx, card.name, x + 40, y + 82, 11.5, INK, { align: 'center', serif: true, maxWidth: 76 });
-      text(ctx, card.abilityText, x + 40, y + 100, 10.5, suit.deep, { align: 'center', maxWidth: 76 });
-      if (campaign.seenCards.has(card.id)) {
-        ctx.fillStyle = GOLD; ctx.beginPath(); ctx.arc(x + 70, y + 40, 6, 0, Math.PI * 2); ctx.fill();
+      text(ctx, String(card.value), x + 9, y + 22, 17, '#fff', { serif: true });
+      drawSuitIcon(ctx, card.suit, x + 28, y + 15, 7, '#fff');
+      text(ctx, card.suit, x + 71, y + 20, 11.5, '#fff', { align: 'right', maxWidth: 34 });
+      // Ability glyph in a tinted ring: the card's own identity.
+      ctx.fillStyle = 'rgba(242,179,61,0.16)';
+      ctx.beginPath(); ctx.arc(x + 40, y + 50, 17, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = suit.color; ctx.lineWidth = 1.8; ctx.stroke();
+      drawAbilityGlyph(ctx, card.abilityKind, x + 40, y + 50, 11.5, suit.deep);
+      // Rank tier pips: 1 diamond per cost tier (values 1-3 / 4-6 / 7-9).
+      const tier = card.cost;
+      for (let p = 0; p < tier; p += 1) {
+        const px = x + 40 + (p - (tier - 1) / 2) * 13; const py = y + 73;
+        ctx.fillStyle = GOLD; ctx.strokeStyle = suit.deep; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(px, py - 4.5); ctx.lineTo(px + 4.5, py);
+        ctx.lineTo(px, py + 4.5); ctx.lineTo(px - 4.5, py); ctx.closePath(); ctx.fill(); ctx.stroke();
       }
+      text(ctx, card.name, x + 40, y + 92, 11.5, INK, { align: 'center', serif: true, maxWidth: 76 });
+      text(ctx, card.abilityText, x + 40, y + 107, 10.5, suit.deep, { align: 'center', maxWidth: 76 });
+      if (seen) drawSeenSeal(ctx, x + 71, y + 39, 9);
     });
   });
   // Right rail: campaign ladder + counter wheel + progress numbers.
@@ -395,8 +467,11 @@ export function drawCodex(ctx, campaign) {
   text(ctx, 'API → BADAI → BUMI → LAUT → API', 920, 488, 16, '#fff', { maxWidth: 320 });
   text(ctx, 'Countering the rival suit: +2 damage.', 920, 512, 13.5, '#cfe8ef', { maxWidth: 320 });
   text(ctx, `Duel ${Math.min(campaign.rivalIndex + 1, 4)}/${counts.rivals} · Collection ${campaign.seenCards.size}/${counts.cards} · Boons ${campaign.boonsOwned.length}/${counts.boons}`,
-    920, 546, 14.5, '#fff', { maxWidth: 320 });
-  text(ctx, `Combos tracked: ${COMBOS.map((c) => c.name).join(' · ')}`, 920, 574, 12.5, '#cfe8ef', { maxWidth: 320 });
+    920, 540, 14.5, '#fff', { maxWidth: 320 });
+  // Combo names wrapped over two full lines: never clipped at the rail edge.
+  const comboNames = COMBOS.map((c) => c.name);
+  text(ctx, `Combos tracked: ${comboNames.slice(0, 3).join(' · ')}`, 920, 562, 12.5, '#cfe8ef', { maxWidth: 320 });
+  text(ctx, comboNames.slice(3).join(' · '), 920, 580, 12.5, '#cfe8ef', { maxWidth: 320 });
   pill(ctx, 920, 588, 160, 34, '← BACK TO DUEL', '#b01e14', '#fff');
   buttons.push({ x: 920, y: 588, w: 160, h: 34, action: 'back' });
   footer(ctx);
