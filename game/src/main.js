@@ -57,7 +57,7 @@ function render() {
   if (screen === 'title') drawTitle(ctx, campaign);
   else if (screen === 'codex') drawCodex(ctx, campaign);
   else if (screen === 'boon') drawBoon(ctx, campaign, offers, duel);
-  else if (screen === 'win') drawWin(ctx, campaign, duel);
+  else if (screen === 'win') drawWin(ctx, campaign, duel, offers);
   else if (screen === 'loss') drawLoss(ctx, campaign, duel);
   else drawDuel(ctx, duel);
   const status = document.getElementById('status');
