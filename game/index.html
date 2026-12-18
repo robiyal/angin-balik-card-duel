@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Cpath d=%27M16 2 L28 16 L16 30 L4 16 Z%27 fill=%27%23d63a2f%27 stroke=%27%23f2b33d%27 stroke-width=%272%27/%3E%3C/svg%3E">
+<title>ANGIN BALIK — Kite Duel of the Monsoon Court</title>
+<style>
+  @font-face { font-family: "Noto Serif Display"; src: url("./fonts/NotoSerifDisplay-Black.woff2") format("woff2"); font-weight: 900; }
+  @font-face { font-family: "Noto Sans"; src: url("./fonts/NotoSans-Bold.woff2") format("woff2"); font-weight: 700; }
+  @font-face { font-family: "Noto Sans"; src: url("./fonts/NotoSans-SemiBold.woff2") format("woff2"); font-weight: 600; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0a2e42; }
+  #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+</style>
+</head>
+<body>
+<canvas id="game" aria-label="ANGIN BALIK: a kite card duel where every card spins the wind compass and turns trump, the rival remembers your favourite suit, and string tension is life and resource in one meter"></canvas>
+<p id="status" role="status" aria-live="polite"></p>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
