@@ -1,6 +1,6 @@
 // Storm renderer: painterly monsoon sky, the red-gold crescent-eye kite,
 // and the four system-bearing frames (duel, codex, boon, audit).
-import { SUITS, CARDS, RIVALS, BOONS, COMBOS, suitById, counters, footerText, catalogCounts } from './catalog-data.js';
+import { SUITS, CARDS, RIVALS, BOONS, COMBOS, COUNTER_WHEEL, suitById, counters, footerText, catalogCounts } from './catalog-data.js';
 import { trumpSuit, windPattern } from './wind-compass.js';
 import { tensionCap, tensionZone, tensionGain } from './string-tension.js';
 import { previewCard } from './consequence-preview.js';
@@ -303,12 +303,25 @@ export function drawDuel(ctx, state) {
   panel(ctx, 948, 96, 308, 356);
   text(ctx, 'FORECAST BEFORE YOU PLAY', 964, 124, 15, GOLD, { maxWidth: 278 });
   text(ctx, `${card.name} ${card.value} ${card.suit}`, 964, 152, 20, '#fff', { serif: true, maxWidth: 278 });
+  // V5: no empty forecast rows. A zero component shows its engine
+  // value and the reason it is zero, so the panel reads as a complete
+  // consequence machine, never a half-filled form.
+  const counterTarget = COUNTER_WHEEL[(COUNTER_WHEEL.indexOf(card.suit) + 1) % COUNTER_WHEEL.length];
+  const gustAtThree = 6 + (state.boons.gust || 0);
   const rows = [
     [`Damage to ${state.rival.name}`, String(f.damage)],
-    [`Trump ${f.trump} bonus`, f.trumpBonus ? `+${f.trumpBonus}` : '—'],
-    ['Counter bonus', f.counterBonus ? `+${f.counterBonus}` : '—'],
-    [`GUST streak ${f.gustStreak}/3`, f.gustBonus ? `+${f.gustBonus}` : '—'],
-    ['Rival lock penalty', f.lockPenalty ? `-${f.lockPenalty}` : '—'],
+    [`Trump ${f.trump} bonus`, f.trumpBonus ? `+${f.trumpBonus}` : '+0'],
+    [f.counterBonus
+      ? `Counter ${card.suit} beats ${state.rivalIntent.suit}`
+      : `Counter ${card.suit}→${counterTarget}, intent ${state.rivalIntent.suit}`,
+    `+${f.counterBonus}`],
+    [`GUST streak ${f.gustStreak}/3 · fires +${gustAtThree}`, `+${f.gustBonus}`],
+    [f.lockPenalty
+      ? `Lock ${state.lock.lockedSuit} bites this card`
+      : state.lock.lockedSuit
+        ? `Lock ${state.lock.lockedSuit}, ${card.suit} card safe`
+        : `Lock ${state.rival.lockSuit} arms at 2 reads`,
+    `-${f.lockPenalty}`],
     ['Rival reply to you', String(f.rivalReply)],
     ['Tension after', `${f.tensionAfter}/${f.tensionCap}`],
     ['Trump becomes', f.trumpAfter],
@@ -319,9 +332,26 @@ export function drawDuel(ctx, state) {
     text(ctx, label, 964, y, 14.5, '#cfe8ef', { maxWidth: 205 });
     text(ctx, value, 1240, y, 16, i === 0 ? '#ffd166' : '#fff', { align: 'right' });
   });
+  // Lane swing + tension before→after as bars under the rows.
+  const barX = 964; const barW = 276;
+  ctx.fillStyle = 'rgba(255,255,255,0.16)';
+  ctx.beginPath(); ctx.roundRect(barX, 404, barW, 7, 3); ctx.fill();
+  ctx.fillStyle = '#57c785';
+  ctx.beginPath(); ctx.roundRect(barX, 404, barW * Math.min(1, state.tension / f.tensionCap), 7, 3); ctx.fill();
+  ctx.fillStyle = '#ffd166';
+  const afterX = barX + barW * Math.min(1, f.tensionAfter / f.tensionCap);
+  ctx.fillRect(afterX - 1.5, 401, 3, 13);
+  const laneMid = barX + barW / 2;
+  ctx.fillStyle = 'rgba(255,255,255,0.16)';
+  ctx.beginPath(); ctx.roundRect(barX, 418, barW, 7, 3); ctx.fill();
+  ctx.fillStyle = f.laneAfter >= 0 ? '#57c785' : '#e2483a';
+  const laneW = Math.min(barW / 2, Math.abs(f.laneAfter) * 6);
+  ctx.beginPath();
+  ctx.roundRect(f.laneAfter >= 0 ? laneMid : laneMid - laneW, 418, laneW, 7, 3); ctx.fill();
+  ctx.fillStyle = '#fff'; ctx.fillRect(laneMid - 1, 415, 2, 13);
   const cap = tensionCap(state.boons);
-  text(ctx, `STRING TENSION ${state.tension}/${cap} · ${tensionZone(state.tension, state.boons)}`,
-    964, 436, 14, GOLD, { maxWidth: 278 });
+  text(ctx, `STRING TENSION ${state.tension}→${f.tensionAfter}/${cap} · ${tensionZone(state.tension, state.boons)}`,
+    964, 444, 14, GOLD, { maxWidth: 278 });
 
   // Player hand: five readable cards, selected raised with a gold frame.
   const cw = 158; const ch = 196; const gap = 14;
