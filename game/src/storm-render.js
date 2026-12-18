@@ -72,23 +72,25 @@ export function drawSky(ctx, seed = 7) {
 
 // The signature kite: red-gold diamond, gold frame, red crescent eye,
 // long ribbon tail that never crosses card text.
-export function drawKite(ctx, cx, cy, size, tilt = -0.16) {
+export function drawKite(ctx, cx, cy, size, tilt = -0.16, palette = null) {
   ctx.save(); ctx.translate(cx, cy); ctx.rotate(tilt);
   const w = size; const h = size * 1.28;
+  const frame = palette ? palette.frame : GOLD;
+  const eye = palette ? palette.eye : '#b01e14';
   // Ribbon tail with bow ties.
-  ctx.strokeStyle = GOLD; ctx.lineWidth = Math.max(3, size * 0.035);
+  ctx.strokeStyle = frame; ctx.lineWidth = Math.max(3, size * 0.035);
   ctx.beginPath(); ctx.moveTo(0, h / 2);
   ctx.bezierCurveTo(-w * 0.5, h * 0.85, w * 0.45, h * 1.05, -w * 0.25, h * 1.45); ctx.stroke();
   for (let i = 0; i < 4; i += 1) {
     const t = i / 3; const x = Math.sin(t * 5.2) * w * 0.34 - t * w * 0.2; const y = h / 2 + t * h * 0.92;
-    ctx.fillStyle = i % 2 ? '#d63a2f' : GOLD;
+    ctx.fillStyle = i % 2 ? (palette ? palette.panels[0] : '#d63a2f') : frame;
     ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - size * 0.16, y - size * 0.09);
     ctx.lineTo(x - size * 0.16, y + size * 0.09); ctx.fill();
     ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + size * 0.16, y - size * 0.09);
     ctx.lineTo(x + size * 0.16, y + size * 0.09); ctx.fill();
   }
   // Diamond body: four painted panels.
-  const panels = ['#e2483a', '#c22f24', '#f0764a', '#a8241c'];
+  const panels = palette ? palette.panels : ['#e2483a', '#c22f24', '#f0764a', '#a8241c'];
   const pts = [[0, -h / 2], [w / 2, 0], [0, h / 2], [-w / 2, 0]];
   for (let i = 0; i < 4; i += 1) {
     ctx.fillStyle = panels[i]; ctx.beginPath();
@@ -100,14 +102,14 @@ export function drawKite(ctx, cx, cy, size, tilt = -0.16) {
     ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(sx * w * 0.5 * (i / 3.4), -h * 0.5 + h * (i / 3.4)); ctx.stroke();
   }
   // Gold frame + spars.
-  ctx.strokeStyle = GOLD; ctx.lineWidth = Math.max(4, size * 0.045);
+  ctx.strokeStyle = frame; ctx.lineWidth = Math.max(4, size * 0.045);
   ctx.beginPath(); pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.closePath(); ctx.stroke();
   ctx.lineWidth = Math.max(2.5, size * 0.028);
   ctx.beginPath(); ctx.moveTo(0, -h / 2); ctx.lineTo(0, h / 2); ctx.moveTo(-w / 2, 0); ctx.lineTo(w / 2, 0); ctx.stroke();
   // Red crescent eye at the centre.
   ctx.fillStyle = CREAM; ctx.beginPath(); ctx.arc(0, 0, size * 0.21, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = GOLD; ctx.lineWidth = Math.max(3, size * 0.03); ctx.stroke();
-  ctx.fillStyle = '#b01e14'; ctx.beginPath(); ctx.arc(0, 0, size * 0.145, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = frame; ctx.lineWidth = Math.max(3, size * 0.03); ctx.stroke();
+  ctx.fillStyle = eye; ctx.beginPath(); ctx.arc(0, 0, size * 0.145, 0, Math.PI * 2); ctx.fill();
   ctx.fillStyle = CREAM; ctx.beginPath(); ctx.arc(size * 0.07, -size * 0.045, size * 0.115, 0, Math.PI * 2); ctx.fill();
   ctx.restore();
 }
@@ -205,6 +207,49 @@ function drawCompass(ctx, state, cx, cy, r) {
   pill(ctx, cx - 86, cy + r + 8, 172, 28, `${trump} TRUMP`, suitById(trump).color, '#fff');
 }
 
+// V2 duel staging: a great wind arc sweeping trump BADAI (top, purple)
+// around to API (bottom, red), taut crossed strings, and a clash spark
+// where the two kites pull against each other.
+function drawWindArc(ctx, cx, cy, r) {
+  const from = [108, 74, 176]; const to = [214, 58, 47]; // BADAI purple -> API red
+  const steps = 42;
+  ctx.lineCap = 'round';
+  for (let i = 0; i < steps; i += 1) {
+    const a0 = -Math.PI / 2 + (i / steps) * Math.PI;
+    const a1 = -Math.PI / 2 + ((i + 1.15) / steps) * Math.PI;
+    const t = i / (steps - 1);
+    const c = from.map((v, k) => Math.round(v + (to[k] - v) * t));
+    ctx.strokeStyle = `rgba(${c[0]},${c[1]},${c[2]},0.92)`;
+    ctx.lineWidth = 11;
+    ctx.beginPath(); ctx.arc(cx, cy, r, a0, a1); ctx.stroke();
+    ctx.strokeStyle = 'rgba(253,243,216,0.35)'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(cx, cy, r - 9, a0, a1); ctx.stroke();
+  }
+  // Arrowhead at the API end, pointing along the sweep.
+  const ex = cx; const ey = cy + r;
+  ctx.fillStyle = '#d63a2f';
+  ctx.beginPath(); ctx.moveTo(ex - 30, ey); ctx.lineTo(ex + 8, ey - 17); ctx.lineTo(ex + 8, ey + 17);
+  ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = GOLD; ctx.lineWidth = 2.5; ctx.stroke();
+}
+function drawClashSpark(ctx, x, y, r) {
+  ctx.save(); ctx.translate(x, y);
+  ctx.strokeStyle = GOLD; ctx.lineCap = 'round';
+  for (let i = 0; i < 8; i += 1) {
+    const a = (i / 8) * Math.PI * 2 + 0.4;
+    ctx.lineWidth = i % 2 ? 3 : 5;
+    ctx.beginPath(); ctx.moveTo(Math.cos(a) * r * 0.35, Math.sin(a) * r * 0.35);
+    ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); ctx.stroke();
+  }
+  ctx.fillStyle = '#fff7dd'; ctx.beginPath(); ctx.arc(0, 0, r * 0.34, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#d63a2f'; ctx.lineWidth = 3; ctx.stroke();
+  ctx.restore();
+}
+function tautString(ctx, x0, y0, x1, y1, color, width) {
+  ctx.strokeStyle = color; ctx.lineWidth = width; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+}
+
 export function drawDuel(ctx, state) {
   buttons.length = 0;
   drawSky(ctx, state.seed);
@@ -223,12 +268,34 @@ export function drawDuel(ctx, state) {
   text(ctx, `Intent next: ${state.rivalIntent.name} ${state.rivalIntent.value} ${state.rivalIntent.suit}`,
     40, 440, 14.5, '#ffe1a1', { maxWidth: 262 });
 
-  // Centre sky: dominant kite, rival hand backs, both life totals labelled.
-  drawKite(ctx, 640, 292, 258);
-  lifeBar(ctx, 452, 104, 376, state.rival.name, state.rivalLife, state.rivalMaxLife, '#e2483a');
-  state.rivalHand.forEach((card, i) => drawCardBack(ctx, 500 + i * 58, 136, 50, 68));
-  text(ctx, `${state.rival.name} HAND (5)`, 640, 222, 13, 'rgba(255,255,255,0.85)', { align: 'center' });
-  lifeBar(ctx, 452, 430, 376, 'YOU — KITE MASTER', state.playerLife, state.playerMaxLife, '#57c785');
+  // Centre sky V2: two kites in open duel. Ours (red-gold crescent eye)
+  // low-left, Pak Jalu's indigo kite high-right, strings crossed taut at
+  // the clash spark, wind arc sweeping trump BADAI -> API behind them.
+  const ours = { x: 498, y: 322, size: 212 };
+  const theirs = { x: 772, y: 238, size: 164 };
+  drawWindArc(ctx, 638, 282, 168);
+  // Strings first so kite bodies sit on top of their own lines.
+  tautString(ctx, ours.x, ours.y, 336, 474, 'rgba(253,243,216,0.85)', 3);
+  tautString(ctx, theirs.x, theirs.y, 916, 128, 'rgba(190,220,255,0.8)', 3);
+  tautString(ctx, ours.x + 40, ours.y - 96, theirs.x - 30, theirs.y + 92, 'rgba(255,209,102,0.95)', 3.5);
+  tautString(ctx, ours.x + 96, ours.y + 30, theirs.x - 74, theirs.y - 52, 'rgba(255,243,216,0.9)', 3.5);
+  drawKite(ctx, theirs.x, theirs.y, theirs.size, 0.34, {
+    panels: ['#2e5f8a', '#1d4066', '#3f7fae', '#162f4d'], frame: '#cfe3f2', eye: '#1d4066',
+  });
+  // Player life panel under the arena; our kite tip layers over its
+  // right edge, label and filled bar stay clear of the kite body.
+  panel(ctx, 322, 420, 230, 38, 'rgba(8,38,52,0.72)');
+  lifeBar(ctx, 334, 432, 206, 'YOU', state.playerLife, state.playerMaxLife, '#57c785');
+  drawKite(ctx, ours.x, ours.y, ours.size, -0.2);
+  drawClashSpark(ctx, 638, 282, 34);
+  // Trump-turn labels on the arc ends, clear of panels and cards.
+  pill(ctx, 579, 58, 118, 28, 'BADAI', suitById('BADAI').color, '#fff');
+  pill(ctx, 656, 424, 118, 28, '→ API', suitById('API').color, '#fff');
+  // Rival hand backs top-left of the arena, clear of both kites.
+  panel(ctx, 440, 92, 388, 38, 'rgba(8,38,52,0.72)');
+  lifeBar(ctx, 452, 104, 364, state.rival.name, state.rivalLife, state.rivalMaxLife, '#e2483a');
+  state.rivalHand.forEach((card, i) => drawCardBack(ctx, 352 + i * 52, 140, 46, 62));
+  pill(ctx, 352, 208, 254, 24, `${state.rival.name} HAND (5)`, 'rgba(8,38,52,0.78)', '#d9eef4');
 
   // Right forecast panel: exact numbers from the engine preview.
   const card = state.hand[state.selected];
@@ -261,7 +328,7 @@ export function drawDuel(ctx, state) {
   const totalW = state.hand.length * cw + (state.hand.length - 1) * gap;
   const startX = (W - totalW) / 2;
   state.hand.forEach((c, i) => {
-    const x = startX + i * (cw + gap); const y = i === state.selected ? 462 : 478;
+    const x = startX + i * (cw + gap); const y = i === state.selected ? 452 : 468;
     drawCard(ctx, c, x, y, cw, ch, {
       selected: i === state.selected,
       badge: i === state.selected ? `PLAY: ${previewCard(state, c).damage} DMG` : `${i + 1} · ${c.suit}`,
